@@ -18,6 +18,8 @@
 
 ## 启动
 
+可在 [GitHub Releases](https://github.com/Leaves1H/SYSclean/releases) 下载 Windows 发行版，也可以使用下文的构建命令在本机生成 EXE。
+
 在 Windows 10/11 中双击 `SYSClean.exe` 即可打开。需要系统目录权限时，右键选择“以管理员身份运行”，然后确认 UAC 提示。
 
 扫描和清理在后台运行，窗口会显示进度状态。界面动效遵循 Windows 的动画设置。

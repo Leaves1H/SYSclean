@@ -1,0 +1,2 @@
+# Locally built Windows executables. Publish distributable builds in Releases.
+/SYSClean*.exe

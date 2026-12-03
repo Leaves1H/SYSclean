@@ -212,6 +212,18 @@ $fixtureFolder = Join-Path $fixture '子目录'
 $fixtureHistory = Join-Path $fixture 'History'
 $fixtureFile = Join-Path $fixture 'test.bin'
 $childFile = Join-Path $fixtureFolder 'nested.bin'
+function Wait-SmokeAnalysis {
+    $frame = [Windows.Threading.DispatcherFrame]::new()
+    $timer = [Windows.Threading.DispatcherTimer]::new()
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $timer.Interval = [TimeSpan]::FromMilliseconds(35)
+    $timer.Add_Tick({
+        if ($null -eq $script:AnalysisJob -or $clock.Elapsed.TotalSeconds -gt 8) { $frame.Continue = $false }
+    })
+    $timer.Start()
+    try { [Windows.Threading.Dispatcher]::PushFrame($frame) } finally { $timer.Stop() }
+    Assert-True ($null -eq $script:AnalysisJob) '后台分析必须在规定时间内退出'
+}
 $null = [IO.Directory]::CreateDirectory($fixtureFolder)
 try {
     [IO.File]::WriteAllBytes($fixtureFile, [byte[]]::new(120))
@@ -223,8 +235,19 @@ try {
     Assert-True ($testProgress.Snapshot.Files -eq 2 -and $testProgress.Snapshot.Bytes -eq 360) '扫描进度应报告已统计数量与字节数'
     Assert-True ($analysis.Items[0].Name -eq '子目录' -and $analysis.Items[0].Bytes -eq 240) '空间分析应按大小降序显示'
     Assert-True ((Get-SCDiskUsage -Path $analysis.Items[0].Path).Items[0].Name -eq 'nested.bin') '应可逐层分析子目录'
+    $layout = @(Get-SCUsageMapLayout -Items $analysis.Items -Width 300 -Height 100)
+    Assert-True ($layout.Count -eq 2 -and [Math]::Abs($layout[0].Width * $layout[0].Height - 20000) -lt 0.1) '地图色块面积应按文件大小分配'
     $usageDrive.SelectedValue = [IO.Path]::GetPathRoot($fixture)
+    $mainTabs.SelectedItem = Find-Control 'UsageTab'
     Scan-DiskUsage $fixture
+    Assert-True ($null -ne $script:AnalysisJob -and $mainTabs.IsEnabled -and -not $script:UiWorkActive) '后台分析不能锁住页面'
+    $mainTabs.SelectedItem = Find-Control 'AppsTab'
+    $searchBox.Text = 'analysis smoke'
+    Assert-True ($null -ne $script:AnalysisJob -and $mainTabs.SelectedItem.Name -eq 'AppsTab' -and $searchBox.Text -eq 'analysis smoke') '扫描期间应能切到软件管理并输入搜索词'
+    Wait-SmokeAnalysis
+    Assert-True ($mainTabs.SelectedItem.Name -eq 'AppsTab') '后台结果就绪后不能抢占当前页面'
+    $searchBox.Clear()
+    $mainTabs.SelectedItem = Find-Control 'UsageTab'
     $firstSnapshot = $script:UsageSnapshot
     Assert-True ($null -ne $firstSnapshot -and $usageGrid.Items.Count -eq 2) '空间分析应在界面中显示结果'
     $usageKind.SelectedIndex = 1
@@ -235,10 +258,21 @@ try {
     $usageFilter.Text = '没有匹配的名称'
     Assert-True ($usageGrid.Items.Count -eq 0 -and (Find-Control 'UsageEmpty').Visibility -eq 'Visible') '搜索无匹配项时应显示空状态'
     $usageFilter.Clear()
+    $usageKind.SelectedIndex = 0
+    $usageMode.SelectedIndex = 2
+    $surface.Measure($viewport)
+    $surface.Arrange([Windows.Rect]::new($viewport))
+    $surface.UpdateLayout()
+    Show-UsageMap
+    Assert-True ($usageMap.Children.Count -eq 2 -and $usageGrid.Visibility -eq 'Collapsed') '地图视图应绘制实际分析结果'
     Scan-DiskUsage $fixture -UseCache
     Assert-True ([object]::ReferenceEquals($script:UsageSnapshot, $firstSnapshot)) '返回近期目录时应复用分析结果'
     Clear-UsageCache
     Assert-True ($script:UsageCache.Count -eq 0) '清理后应让之前的目录缓存失效'
+    Scan-DiskUsage $fixture
+    Cancel-DiskUsage
+    Wait-SmokeAnalysis
+    Assert-True ([object]::ReferenceEquals($script:UsageSnapshot, $firstSnapshot)) '取消分析应保留上次结果'
 
     $tokenSource = [Threading.CancellationTokenSource]::new()
     try {

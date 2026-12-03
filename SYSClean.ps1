@@ -112,6 +112,23 @@ $xaml = @'
       <Setter Property="BorderBrush" Value="#D99AA9"/>
       <Setter Property="Foreground" Value="#6E233B"/>
     </Style>
+    <Style x:Key="UsageTileButton" TargetType="Button">
+      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+      <Setter Property="BorderBrush" Value="#D8C8E6"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="TileSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+          <ContentPresenter Margin="8,4" VerticalAlignment="Center"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="TileSurface" Property="BorderBrush" Value="#75519D"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="TileSurface" Property="BorderBrush" Value="#573394"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="TileSurface" Property="Opacity" Value=".82"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
     <Style TargetType="TabItem">
       <Setter Property="Foreground" Value="{StaticResource Muted}"/>
       <Setter Property="Padding" Value="18,0"/>
@@ -551,6 +568,7 @@ $xaml = @'
               <ComboBox x:Name="UsageMode" Width="101" Height="32" SelectedIndex="0" Margin="0,0,8,0" AutomationProperties.Name="分析结果视图">
                 <ComboBoxItem Content="目录概览"/>
                 <ComboBoxItem Content="大文件"/>
+                <ComboBoxItem Content="空间地图"/>
               </ComboBox>
               <Border Width="160" Height="36" Style="{StaticResource SearchShell}">
                 <Grid>
@@ -594,6 +612,8 @@ $xaml = @'
                 </DataGridTextColumn>
               </DataGrid.Columns>
               </DataGrid>
+              <Canvas x:Name="UsageMap" Background="#F8F4FA" ClipToBounds="True" Visibility="Collapsed"
+                      AutomationProperties.Name="磁盘空间地图"/>
               <TextBlock x:Name="UsageEmpty" Text="点击「分析此处」开始" HorizontalAlignment="Center" VerticalAlignment="Center"
                          Foreground="{StaticResource Muted}" IsHitTestVisible="False"/>
             </Grid>
@@ -662,9 +682,12 @@ $xaml = @'
 
     <Border Grid.Row="2" Background="#F5EDF4" BorderBrush="#E7D9E9" BorderThickness="0,1,0,0">
       <Grid>
-        <ProgressBar x:Name="WorkProgress" Height="3" VerticalAlignment="Top" Background="#F5EDF4" Foreground="#8B55C0" BorderThickness="0" Visibility="Collapsed"/>
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <ProgressBar Grid.ColumnSpan="3" x:Name="WorkProgress" Height="3" VerticalAlignment="Top" Background="#F5EDF4" Foreground="#8B55C0" BorderThickness="0" Visibility="Collapsed"/>
         <TextBlock x:Name="StatusText" Text="就绪" Foreground="{StaticResource Muted}" Margin="28,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-        <Button x:Name="CancelScanButton" Content="取消分析" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Center"
+        <TextBlock Grid.Column="1" x:Name="AnalysisActivity" Visibility="Collapsed" Foreground="{StaticResource Accent}"
+                   FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
+        <Button Grid.Column="2" x:Name="CancelScanButton" Content="取消分析" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Center"
                 Margin="0,0,28,0" Style="{StaticResource CompactButton}"/>
       </Grid>
     </Border>
@@ -693,6 +716,7 @@ $usagePath = Find-Control 'UsagePath'
 $usageFilter = Find-Control 'UsageFilter'
 $usageKind = Find-Control 'UsageKind'
 $usageMode = Find-Control 'UsageMode'
+$usageMap = Find-Control 'UsageMap'
 $historyGrid = Find-Control 'HistoryGrid'
 $historyDetails = Find-Control 'HistoryDetails'
 $historyFilter = Find-Control 'HistoryFilter'
@@ -709,7 +733,14 @@ $uninstallTimer = [Windows.Threading.DispatcherTimer]::new()
 $uninstallTimer.Interval = [TimeSpan]::FromSeconds(1)
 $script:UpdatingDriveChoices = $false
 $script:UiWorkActive = $false
-$script:AnalysisCancellation = $null
+$script:AnalysisJob = $null
+$script:CloseAfterAnalysis = $false
+$script:UsageRevision = 0L
+$script:SelectedUsageTile = $null
+$analysisTimer = [Windows.Threading.DispatcherTimer]::new()
+$analysisTimer.Interval = [TimeSpan]::FromMilliseconds(160)
+$mapResizeTimer = [Windows.Threading.DispatcherTimer]::new()
+$mapResizeTimer.Interval = [TimeSpan]::FromMilliseconds(90)
 $script:AnalysisPath = ''
 $script:UsageCache = @{}
 $script:UsageSnapshot = $null
@@ -736,21 +767,9 @@ function Show-Transition($Element, [double]$FromOpacity = 0.8, [double]$Offset =
     }
 }
 
-function Invoke-UiWork([scriptblock]$Work, [object[]]$Arguments = @(), $Dialog = $null, $ProgressState = $null) {
-    if ($SmokeTest -and -not $EmbeddedCore) { return (& $Work @Arguments) }
-    if ($script:UiWorkActive) { throw '请等待当前操作完成。' }
+function New-UiWorkEngine([scriptblock]$Work, [object[]]$Arguments) {
     $engine = [PowerShell]::Create()
-    $completionTimer = [Windows.Threading.DispatcherTimer]::new()
-    $tabState = $mainTabs.IsEnabled
-    $dialogState = if ($null -ne $Dialog) { $Dialog.IsEnabled }
-    $script:UiWorkActive = $true
     try {
-        $mainTabs.IsEnabled = $false
-        if ($null -ne $Dialog) { $Dialog.IsEnabled = $false }
-        if ([Windows.SystemParameters]::ClientAreaAnimation) {
-            $workProgress.Visibility = 'Visible'
-            $workProgress.IsIndeterminate = $true
-        }
         $null = $engine.AddScript({
             param($coreText, $corePath, $workText, $workArguments)
             $ErrorActionPreference = 'Stop'
@@ -763,14 +782,30 @@ function Invoke-UiWork([scriptblock]$Work, [object[]]$Arguments = @(), $Dialog =
         }.ToString()).AddArgument($EmbeddedCore).AddArgument($(if (-not $EmbeddedCore) {
             Join-Path $PSScriptRoot 'src\SYSClean.Core.psm1'
         })).AddArgument($Work.ToString()).AddArgument($Arguments)
+        return $engine
+    } catch { $engine.Dispose(); throw }
+}
+
+function Invoke-UiWork([scriptblock]$Work, [object[]]$Arguments = @(), $Dialog = $null) {
+    if ($SmokeTest -and -not $EmbeddedCore) { return (& $Work @Arguments) }
+    if ($script:UiWorkActive) { throw '请等待当前操作完成。' }
+    $engine = New-UiWorkEngine $Work $Arguments
+    $completionTimer = [Windows.Threading.DispatcherTimer]::new()
+    $tabState = $mainTabs.IsEnabled
+    $dialogState = if ($null -ne $Dialog) { $Dialog.IsEnabled }
+    $script:UiWorkActive = $true
+    try {
+        $mainTabs.IsEnabled = $false
+        if ($null -ne $Dialog) { $Dialog.IsEnabled = $false }
+        if ([Windows.SystemParameters]::ClientAreaAnimation) {
+            $workProgress.Visibility = 'Visible'
+            $workProgress.IsIndeterminate = $true
+        }
         $operation = $engine.BeginInvoke()
         $frame = [Windows.Threading.DispatcherFrame]::new()
         $completionTimer.Interval = [TimeSpan]::FromMilliseconds(35)
         $completionTimer.Add_Tick({
             if ($operation.IsCompleted) { $frame.Continue = $false }
-            elseif ($null -ne $ProgressState -and $null -ne $ProgressState['Snapshot']) {
-                Show-UsageProgress $ProgressState['Snapshot']
-            }
         })
         $completionTimer.Start()
         [Windows.Threading.Dispatcher]::PushFrame($frame)
@@ -1260,24 +1295,77 @@ function Filter-CleanupHistory {
 
 function Update-UsageActions {
     $item = $usageGrid.SelectedItem
-    (Find-Control 'UsageEnterButton').IsEnabled = $null -ne $item -and $item.Available -and $item.IsDirectory
+    $idle = $null -eq $script:AnalysisJob
+    $usageDrive.IsEnabled = $idle
+    (Find-Control 'UsageEnterButton').IsEnabled = $idle -and $null -ne $item -and $item.Available -and $item.IsDirectory
     (Find-Control 'UsageExplorerButton').IsEnabled = $null -ne $item -and $item.Available
-    (Find-Control 'UsageScanButton').IsEnabled = -not [string]::IsNullOrEmpty($script:AnalysisPath)
-    $canGoUp = -not [string]::IsNullOrEmpty($script:AnalysisPath) -and
+    (Find-Control 'UsageScanButton').IsEnabled = $idle -and -not [string]::IsNullOrEmpty($script:AnalysisPath)
+    $canGoUp = $idle -and -not [string]::IsNullOrEmpty($script:AnalysisPath) -and
         $script:AnalysisPath.TrimEnd('\') -ine ([string]$usageDrive.SelectedValue).TrimEnd('\')
     (Find-Control 'UsageUpButton').IsEnabled = $canGoUp
     (Find-Control 'UsageRootButton').IsEnabled = $canGoUp
 }
 
+function Show-UsageMap {
+    $mapResizeTimer.Stop()
+    $usageMap.Children.Clear()
+    $script:SelectedUsageTile = $null
+    if ($usageMode.SelectedIndex -ne 2 -or $usageMap.ActualWidth -le 0 -or $usageMap.ActualHeight -le 0) { return }
+    $layout = @(Get-SCUsageMapLayout -Items @($usageGrid.Items) -Width $usageMap.ActualWidth -Height $usageMap.ActualHeight)
+    if ($layout.Count -eq 0) { return }
+    $colors = '#E6D5FA','#F5DDE8','#E1DFF9','#FFE7D7','#DBEBE7','#F0E2FA'
+    foreach ($box in $layout) {
+        $item = $box.Item
+        $tile = [Windows.Controls.Button]::new()
+        $tile.Style = $window.Resources['UsageTileButton']
+        $tile.Background = if ($item.Available) { $colors[$box.Index % $colors.Length] } else { '#ECE8EF' }
+        $tile.Tag = $item
+        if ($item.Available -and $item -eq $usageGrid.SelectedItem) {
+            $script:SelectedUsageTile = $tile
+            $tile.BorderBrush = $window.Resources['Accent']
+        }
+        $tile.Width = [Math]::Max(0, $box.Width - 3)
+        $tile.Height = [Math]::Max(0, $box.Height - 3)
+        $description = "$($item.Name) · $($item.SizeText)"
+        if ($item.ShareText) { $description += " · $($item.ShareText)" }
+        if ($item.Path) { $description += [Environment]::NewLine + $item.Path }
+        $tile.ToolTip = $description
+        [Windows.Automation.AutomationProperties]::SetName($tile, $description)
+        $tile.IsTabStop = $tile.Width -ge 24 -and $tile.Height -ge 18
+        $label = [Windows.Controls.StackPanel]::new()
+        if ($tile.Width -ge 48 -and $tile.Height -ge 22) {
+            $nameText = [Windows.Controls.TextBlock]::new()
+            $nameText.Text = $item.Name
+            $nameText.FontWeight = 'SemiBold'
+            $nameText.TextTrimming = 'CharacterEllipsis'
+            $null = $label.Children.Add($nameText)
+            if ($tile.Width -ge 86 -and $tile.Height -ge 46) {
+                $sizeText = [Windows.Controls.TextBlock]::new()
+                $sizeText.Text = $item.SizeText
+                $sizeText.FontSize = 12
+                $sizeText.Foreground = $window.Resources['Muted']
+                $null = $label.Children.Add($sizeText)
+            }
+        }
+        $tile.Content = $label
+        [Windows.Controls.Canvas]::SetLeft($tile, $box.X + 1.5)
+        [Windows.Controls.Canvas]::SetTop($tile, $box.Y + 1.5)
+        $null = $usageMap.Children.Add($tile)
+    }
+}
+
 function Filter-UsageResults {
     $showLargest = $usageMode.SelectedIndex -eq 1
+    $showMap = $usageMode.SelectedIndex -eq 2
     $usageKind.IsEnabled = -not $showLargest
+    $usageGrid.Visibility = if ($showMap) { 'Collapsed' } else { 'Visible' }
+    $usageMap.Visibility = if ($showMap) { 'Visible' } else { 'Collapsed' }
     if ($null -ne $usageGrid.ItemsSource) {
         $view = [Windows.Data.CollectionViewSource]::GetDefaultView($usageGrid.ItemsSource)
         $view.Filter = [Predicate[object]]{
             param($item)
             $query = $usageFilter.Text.Trim()
-            if ($usageMode.SelectedIndex -eq 0) {
+            if ($usageMode.SelectedIndex -ne 1) {
                 if ($usageKind.SelectedIndex -eq 1 -and -not $item.IsDirectory) { return $false }
                 if ($usageKind.SelectedIndex -eq 2 -and $item.IsDirectory) { return $false }
             }
@@ -1294,11 +1382,15 @@ function Filter-UsageResults {
         elseif ($available -eq 0 -and $showLargest) { '未找到有可统计大小的大文件' }
         elseif ($available -eq 0) { '该目录下没有可显示的项目' }
         else { '没有符合筛选条件的项目' }
-    $empty.Visibility = if ($matches -eq 0) { 'Visible' } else { 'Collapsed' }
+    $mapHasData = $showMap -and @($usageGrid.Items | Where-Object { $_.Available -and $_.Bytes -gt 0 } | Select-Object -First 1).Count -gt 0
+    if ($showMap -and $matches -gt 0 -and -not $mapHasData) { $empty.Text = '这些项目没有可绘制的容量数据' }
+    $empty.Visibility = if ($matches -eq 0 -or ($showMap -and -not $mapHasData)) { 'Visible' } else { 'Collapsed' }
     (Find-Control 'UsageVisible').Text = if ($null -ne $script:UsageSnapshot) {
         if ($showLargest) { "显示 $matches / $available 个文件 · 含子目录 · 最多列出 30 个" }
+        elseif ($showMap) { '面积表示相对大小 · 点击目录继续分析' }
         else { "显示 $matches / $available 项 · 按文件逻辑大小统计" }
     } else { '按文件逻辑大小统计' }
+    Show-UsageMap
     Update-UsageActions
 }
 
@@ -1312,19 +1404,20 @@ function Update-UsagePresentation {
 }
 
 function Show-UsageProgress($Progress) {
-    if ($null -eq $script:AnalysisCancellation -or $script:AnalysisCancellation.IsCancellationRequested) { return }
-    (Find-Control 'UsageSummary').Text = "已检查 $('{0:N0}' -f $Progress.Files) 个文件 · $(ConvertTo-SizeText $Progress.Bytes) · 已用 $($Progress.Elapsed) 秒"
+    if ($null -eq $script:AnalysisJob -or $script:AnalysisJob.Cancellation.IsCancellationRequested) { return }
+    $count = '{0:N0}' -f $Progress.Files
+    (Find-Control 'UsageSummary').Text = "已检查 $count 个文件 · $(ConvertTo-SizeText $Progress.Bytes) · 已用 $($Progress.Elapsed) 秒"
     $caption = Find-Control 'UsageProgressPath'
     $caption.Text = "正在检查 $($Progress.Path)"
     $caption.ToolTip = $Progress.Path
     $caption.Visibility = 'Visible'
-    $message = if ($Progress.Skipped -gt 0) { "空间分析进行中 · 已跳过 $($Progress.Skipped) 项" } else { '空间分析进行中' }
-    Set-Status $message
+    (Find-Control 'AnalysisActivity').Text = "分析中 · $count 个文件"
 }
 
 function Clear-UsageCache {
+    $script:UsageRevision++
     $script:UsageCache.Clear()
-    if ($null -ne $script:UsageSnapshot) {
+    if ($null -ne $script:UsageSnapshot -and $null -eq $script:AnalysisJob) {
         (Find-Control 'UsageSummary').Text = '磁盘内容已变化，点击「分析此处」更新统计。'
     }
 }
@@ -1347,8 +1440,60 @@ function Show-UsageSnapshot($Snapshot, [switch]$FromCache) {
     Show-Transition $summary 0.7 3 160
 }
 
+function Receive-UsageSnapshot($Result, $Job) {
+    $snapshot = [pscustomobject]@{ Result = $Result; ScannedAt = [DateTime]::UtcNow }
+    $script:UsageCache.Remove($Job.Key)
+    if ($Job.Revision -eq $script:UsageRevision -and $Result.Items.Count -le 6000) {
+        if ($script:UsageCache.Count -ge 8) {
+            $oldest = $script:UsageCache.GetEnumerator() | Sort-Object { $_.Value.ScannedAt } | Select-Object -First 1
+            $script:UsageCache.Remove($oldest.Key)
+        }
+        $script:UsageCache[$Job.Key] = $snapshot
+    }
+    Show-UsageSnapshot $snapshot
+    if ($Job.Revision -ne $script:UsageRevision) {
+        (Find-Control 'UsageSummary').Text += ' · 分析期间执行过清理，建议刷新'
+    }
+}
+
+function Update-AnalysisJob {
+    $job = $script:AnalysisJob
+    if ($null -eq $job) { return }
+    if (-not $job.Operation.IsCompleted) {
+        if ($null -ne $job.Progress['Snapshot']) { Show-UsageProgress $job.Progress['Snapshot'] }
+        return
+    }
+    $analysisTimer.Stop()
+    $activity = Find-Control 'AnalysisActivity'
+    $message = '分析完成'
+    try {
+        $results = $job.Engine.EndInvoke($job.Operation)
+        if ($job.Cancellation.IsCancellationRequested) { throw [OperationCanceledException]::new() }
+        if ($results.Count -ne 1) { throw '未收到完整的分析结果。' }
+        Receive-UsageSnapshot $results[0] $job
+    } catch {
+        $summary = Find-Control 'UsageSummary'
+        $message = if ($job.Cancellation.IsCancellationRequested) { '已取消分析' } else { "分析失败：$($_.Exception.Message)" }
+        $summary.Text = if ($null -ne $script:UsageSnapshot) { "$message · 保留上次结果" } else { $message }
+    } finally {
+        $script:AnalysisJob = $null
+        $job.Engine.Dispose()
+        $job.Cancellation.Dispose()
+        (Find-Control 'UsageProgressPath').Visibility = 'Collapsed'
+        $cancelScanButton.Visibility = 'Collapsed'
+        $activity.Text = if ($message.StartsWith('分析失败')) { '分析失败' } else { $message }
+        $activity.ToolTip = $message
+        if ($mainTabs.SelectedItem.Name -eq 'UsageTab') {
+            $activity.Visibility = 'Collapsed'
+            if (-not $script:UiWorkActive) { Set-Status $message }
+        }
+        Update-UsageActions
+        if ($script:CloseAfterAnalysis) { $window.Close() }
+    }
+}
+
 function Scan-DiskUsage([string]$Path, [switch]$UseCache) {
-    if ($script:UiWorkActive -or [string]::IsNullOrWhiteSpace($Path)) { return }
+    if ($null -ne $script:AnalysisJob -or [string]::IsNullOrWhiteSpace($Path)) { return }
     $root = [string]$usageDrive.SelectedValue
     if ([string]::IsNullOrWhiteSpace($root) -or -not $Path.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { return }
     $key = $Path.TrimEnd('\')
@@ -1361,51 +1506,34 @@ function Scan-DiskUsage([string]$Path, [switch]$UseCache) {
         }
         $script:UsageCache.Remove($key)
     }
-    $summary = Find-Control 'UsageSummary'
-    $previous = $summary.Text
-    $progressState = [hashtable]::Synchronized(@{})
-    $script:AnalysisCancellation = [Threading.CancellationTokenSource]::new()
-    $cancelScanButton.IsEnabled = $true
-    $cancelScanButton.Visibility = 'Visible'
-    $statusText.Margin = '28,0,140,0'
+    $progress = [hashtable]::Synchronized(@{})
+    $cancellation = [Threading.CancellationTokenSource]::new()
+    $engine = $null
     try {
-        Set-Status "正在分析 $Path …"
-        $summary.Text = '正在统计各文件夹大小…'
-        $result = Invoke-UiWork -Work {
+        $engine = New-UiWorkEngine {
             param($requestedPath, $token, $state)
             Get-SCDiskUsage -Path $requestedPath -CancellationToken $token -ProgressState $state
-        } -Arguments @($Path, $script:AnalysisCancellation.Token, $progressState) -ProgressState $progressState
-        if ($script:AnalysisCancellation.IsCancellationRequested) {
-            $summary.Text = $previous
-            Set-Status '已取消分析'
-            return
-        }
-        $snapshot = [pscustomobject]@{ Result = $result; ScannedAt = [DateTime]::UtcNow }
-        $script:UsageCache.Remove($key)
-        if ($result.Items.Count -le 6000) {
-            if ($script:UsageCache.Count -ge 8) {
-                $oldest = $script:UsageCache.GetEnumerator() | Sort-Object { $_.Value.ScannedAt } | Select-Object -First 1
-                $script:UsageCache.Remove($oldest.Key)
-            }
-            $script:UsageCache[$key] = $snapshot
-        }
-        Show-UsageSnapshot $snapshot
-        Set-Status '分析完成，可双击文件夹进入下一层'
+        } @($Path, $cancellation.Token, $progress)
+        $operation = $engine.BeginInvoke()
     } catch {
-        $summary.Text = $previous
-        if ($script:AnalysisCancellation.IsCancellationRequested) {
-            Set-Status '已取消分析'
-        } else {
-            Set-Status "分析失败：$($_.Exception.Message)"
-        }
-    } finally {
-        (Find-Control 'UsageProgressPath').Visibility = 'Collapsed'
-        $cancelScanButton.Visibility = 'Collapsed'
-        $statusText.Margin = '28,0'
-        $script:AnalysisCancellation.Dispose()
-        $script:AnalysisCancellation = $null
-        Update-UsageActions
+        if ($null -ne $engine) { $engine.Dispose() }
+        $cancellation.Dispose()
+        Set-Status "无法启动分析：$($_.Exception.Message)"
+        return
     }
+    $script:AnalysisJob = @{
+        Engine = $engine; Operation = $operation; Cancellation = $cancellation; Progress = $progress
+        Key = $key; Revision = $script:UsageRevision
+    }
+    $activity = Find-Control 'AnalysisActivity'
+    $activity.Text = '空间分析进行中'
+    $activity.ToolTip = $Path
+    $activity.Visibility = 'Visible'
+    $cancelScanButton.IsEnabled = $true
+    $cancelScanButton.Visibility = 'Visible'
+    (Find-Control 'UsageSummary').Text = '正在统计文件大小，可继续使用其他页面。'
+    Update-UsageActions
+    $analysisTimer.Start()
 }
 
 function Enter-UsageFolder($Item) {
@@ -1490,6 +1618,7 @@ function Refresh-OverviewHistory {
 }
 
 function Update-UsageDriveChoices([object[]]$Drives) {
+    if ($null -ne $script:AnalysisJob) { return }
     $previous = $usageDrive.SelectedValue
     $options = @($Drives | ForEach-Object {
         [pscustomobject]@{ Root = $_.Name; Display = "$($_.Name.TrimEnd('\'))  $($_.Label)" }
@@ -1566,8 +1695,17 @@ $uninstallTimer.Add_Tick({
     }
     if ($null -ne $script:PendingUninstall) { $uninstallTimer.Start() }
 })
-$window.Add_Closing({ param($sender, $eventArgs) if ($script:UiWorkActive) { $eventArgs.Cancel = $true } })
-$window.Add_Closed({ $tabLoadTimer.Stop(); Stop-UninstallTracking })
+$window.Add_Closing({
+    param($sender, $eventArgs)
+    if ($script:UiWorkActive) { $eventArgs.Cancel = $true; return }
+    if ($null -ne $script:AnalysisJob) {
+        $eventArgs.Cancel = $true
+        $script:CloseAfterAnalysis = $true
+        $mainTabs.IsEnabled = $false
+        Cancel-DiskUsage
+    }
+})
+$window.Add_Closed({ $analysisTimer.Stop(); $mapResizeTimer.Stop(); $tabLoadTimer.Stop(); Stop-UninstallTracking })
 
 (Find-Control 'AdminBadge').Text = if (Test-IsAdministrator) { '管理员模式' } else { '普通权限 · 部分项目会跳过' }
 $mainTabs.Add_SelectionChanged({
@@ -1580,10 +1718,13 @@ $mainTabs.Add_SelectionChanged({
             'SystemTab' { '选中一行可预览清理内容' }
             'OtherTab' { '选择要查看的磁盘' }
             'AppsTab' { '可按名称或发布者搜索软件' }
-            'UsageTab' { '可切换目录概览和大文件，也可双击文件夹进入下一层' }
+            'UsageTab' { '可切换空间地图、目录概览和大文件' }
             'HistoryTab' { '选择一条记录查看处理明细' }
         }
         if ($message) { Set-Status $message }
+        if ($sender.SelectedItem.Name -eq 'UsageTab' -and $null -eq $script:AnalysisJob) {
+            (Find-Control 'AnalysisActivity').Visibility = 'Collapsed'
+        }
         Schedule-InitialPageLoad
     }
 })
@@ -1690,6 +1831,28 @@ $usageDrive.Add_SelectionChanged({
     Filter-UsageResults
 })
 $usageGrid.Add_SelectionChanged({ Update-UsageActions })
+$mapResizeTimer.Add_Tick({ Show-UsageMap })
+$usageMap.Add_SizeChanged({
+    if ($usageMode.SelectedIndex -ne 2) { return }
+    $mapResizeTimer.Stop()
+    $mapResizeTimer.Start()
+})
+$usageMap.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent, [Windows.RoutedEventHandler]{
+    param($sender, $eventArgs)
+    $tile = $eventArgs.OriginalSource
+    if ($tile -isnot [Windows.Controls.Button] -or $null -eq $tile.Tag) { return }
+    $item = $tile.Tag
+    if (-not $item.Available) { Set-Status '此色块汇总了较小项目，可切到目录概览查看各项。'; return }
+    if ($null -ne $script:SelectedUsageTile) { $script:SelectedUsageTile.ClearValue([Windows.Controls.Control]::BorderBrushProperty) }
+    $script:SelectedUsageTile = $tile
+    $tile.BorderBrush = $window.Resources['Accent']
+    $usageGrid.SelectedItem = $item
+    if ($item.IsDirectory -and $null -eq $script:AnalysisJob) {
+        Enter-UsageFolder $item
+    } else {
+        Set-Status "已选择 $($item.Name) · $($item.SizeText)"
+    }
+})
 $usageGrid.Add_MouseDoubleClick({
     param($sender, $eventArgs)
     if ($eventArgs.OriginalSource -is [Windows.DependencyObject]) {
@@ -1727,21 +1890,22 @@ $usageMode.Add_SelectionChanged({ Update-UsagePresentation })
 (Find-Control 'UsageEnterButton').Add_Click({ Enter-UsageFolder $usageGrid.SelectedItem })
 (Find-Control 'UsageExplorerButton').Add_Click({ Open-UsageLocation })
 function Cancel-DiskUsage {
-    if ($null -ne $script:AnalysisCancellation) {
-        $script:AnalysisCancellation.Cancel()
+    if ($null -ne $script:AnalysisJob) {
+        $script:AnalysisJob.Cancellation.Cancel()
         $cancelScanButton.IsEnabled = $false
-        Set-Status '正在取消分析…'
+        (Find-Control 'AnalysisActivity').Text = '正在取消分析…'
     }
 }
 $cancelScanButton.Add_Click({ Cancel-DiskUsage })
+$analysisTimer.Add_Tick({ Update-AnalysisJob })
 $window.Add_PreviewKeyDown({
     param($sender, $eventArgs)
-    if ($eventArgs.Key -eq 'Escape' -and $null -ne $script:AnalysisCancellation) {
+    if ($eventArgs.Key -eq 'Escape' -and $null -ne $script:AnalysisJob -and $mainTabs.SelectedItem.Name -eq 'UsageTab') {
         Cancel-DiskUsage
         $eventArgs.Handled = $true
         return
     }
-    if ($script:UiWorkActive -or $null -eq $mainTabs.SelectedItem) { return }
+    if ($script:UiWorkActive -or $script:CloseAfterAnalysis -or $null -eq $mainTabs.SelectedItem) { return }
     $page = $mainTabs.SelectedItem.Name
     if ($eventArgs.Key -eq 'F5' -and [Windows.Input.Keyboard]::Modifiers -eq 'None') {
         switch ($page) {
@@ -1775,6 +1939,11 @@ $tabLoadTimer.Add_Tick({
     $source = $eventArgs.OriginalSource
     if ($source -isnot [Windows.Controls.Button] -or $null -eq $source.Tag) { return }
     $root = [string]$source.Tag
+    if ($null -ne $script:AnalysisJob) {
+        $mainTabs.SelectedItem = Find-Control 'UsageTab'
+        Set-Status '当前分析仍在运行，结束后可切换磁盘'
+        return
+    }
     $usageDrive.SelectedValue = $root
     $mainTabs.SelectedItem = Find-Control 'UsageTab'
     if ($usageDrive.SelectedValue -eq $root) { Scan-DiskUsage $root -UseCache }

@@ -621,6 +621,54 @@ function Get-SCDiskUsage {
     }
 }
 
+function Split-SCUsageMap {
+    param([object[]]$Tiles, [int]$First, [int]$Last, [double]$Weight,
+        [double]$X, [double]$Y, [double]$Width, [double]$Height)
+    if ($First -eq $Last) {
+        [pscustomobject]@{ Item = $Tiles[$First]; Index = $First; X = $X; Y = $Y; Width = $Width; Height = $Height }
+        return
+    }
+    $leftWeight = [double]$Tiles[$First].Bytes
+    $split = $First
+    while ($split -lt ($Last - 1)) {
+        $nextWeight = $leftWeight + $Tiles[$split + 1].Bytes
+        if ([Math]::Abs($Weight / 2 - $nextWeight) -gt [Math]::Abs($Weight / 2 - $leftWeight)) { break }
+        $leftWeight = $nextWeight
+        $split++
+    }
+    $fraction = $leftWeight / $Weight
+    $rightWeight = $Weight - $leftWeight
+    if ($Width -ge $Height) {
+        $leftWidth = $Width * $fraction
+        Split-SCUsageMap $Tiles $First $split $leftWeight $X $Y $leftWidth $Height
+        Split-SCUsageMap $Tiles ($split + 1) $Last $rightWeight ($X + $leftWidth) $Y ($Width - $leftWidth) $Height
+    } else {
+        $topHeight = $Height * $fraction
+        Split-SCUsageMap $Tiles $First $split $leftWeight $X $Y $Width $topHeight
+        Split-SCUsageMap $Tiles ($split + 1) $Last $rightWeight $X ($Y + $topHeight) $Width ($Height - $topHeight)
+    }
+}
+
+function Get-SCUsageMapLayout {
+    param([object[]]$Items, [double]$Width, [double]$Height, [ValidateRange(2, 100)][int]$Limit = 24)
+    if ($Width -le 0 -or $Height -le 0) { return }
+    $ordered = @($Items | Where-Object { $_.Available -and $_.Bytes -gt 0 } |
+        Sort-Object -Property @{ Expression = 'Bytes'; Descending = $true }, Name)
+    if ($ordered.Count -eq 0) { return }
+    $tiles = $ordered
+    if ($ordered.Count -gt $Limit) {
+        $remainder = @($ordered | Select-Object -Skip ($Limit - 1))
+        $bytes = [long]($remainder | Measure-Object -Property Bytes -Sum).Sum
+        $tiles = @($ordered | Select-Object -First ($Limit - 1)) + @([pscustomobject]@{
+            Name = "其他 $($remainder.Count) 项"; Path = ''; Kind = '汇总'; Bytes = $bytes
+            SizeText = ConvertTo-SizeText $bytes; Available = $false; IsDirectory = $false
+            ShareText = ''; IsAggregate = $true
+        })
+    }
+    $weight = [double]($tiles | Measure-Object -Property Bytes -Sum).Sum
+    Split-SCUsageMap $tiles 0 ($tiles.Count - 1) $weight 0 0 $Width $Height
+}
+
 function Get-SCHistoryDirectory {
     Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'SYSClean\History'
 }
@@ -677,4 +725,4 @@ function Get-SCCleanupHistory {
     }
 }
 
-Export-ModuleMember -Function ConvertTo-SizeText, Get-SCDriveInfo, Get-SCCleanupTargets, Clear-SCCleanupTarget, Get-SCCleanupPreview, Get-SCInstalledApplication, Start-SCUninstaller, Get-SCApplicationLeftovers, Remove-SCApplicationLeftover, Test-SafeCleanupTarget, Test-SafeLeftoverPath, Get-SCDiskUsage, Save-SCCleanupHistory, Get-SCCleanupHistory
+Export-ModuleMember -Function ConvertTo-SizeText, Get-SCDriveInfo, Get-SCCleanupTargets, Clear-SCCleanupTarget, Get-SCCleanupPreview, Get-SCInstalledApplication, Start-SCUninstaller, Get-SCApplicationLeftovers, Remove-SCApplicationLeftover, Test-SafeCleanupTarget, Test-SafeLeftoverPath, Get-SCDiskUsage, Get-SCUsageMapLayout, Save-SCCleanupHistory, Get-SCCleanupHistory

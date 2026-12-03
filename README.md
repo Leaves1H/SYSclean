@@ -60,9 +60,17 @@
 
 ## 快速上手
 
-1. 从 [GitHub Releases](https://github.com/Leaves1H/SYSclean/releases/latest) 的 **Assets** 下载 `SYSClean.exe`。
-2. 在 Windows 10/11 双击打开。要处理需要管理员权限的系统目录时，右键选择「以管理员身份运行」。
-3. 从「概览」选择磁盘开始分析，或进入清理页预览并勾选项目。
+1. 从 [GitHub Releases](https://github.com/Leaves1H/SYSclean/releases/latest) 的 **Assets** 下载 `SYSClean-Setup.exe`。
+2. 在 Windows 10/11 双击安装包，按中文向导操作。默认位置是 `%LOCALAPPDATA%\Programs\SYSClean`，也可以在向导中选择目录。
+3. 安装会创建「SYSClean」桌面快捷方式和开始菜单入口。打开后，从「概览」选择磁盘，或进入清理页预览要处理的项目。
+
+安装仅针对当前 Windows 用户。要处理需要管理员权限的系统目录时，可右键快捷方式选择「以管理员身份运行」。
+
+**升级**：运行新版安装包，继续使用原安装目录。若提示程序正在运行，先关闭 SYSClean 再重试。
+
+**卸载**：打开 Windows 设置 → 应用，在应用列表中找到 SYSClean，选择「卸载」。安装文件、桌面和开始菜单快捷方式会被移除，清理记录仍保存在 `%LOCALAPPDATA%\SYSClean\History`。
+
+**校验下载**：发布附件 `SHA256SUMS.txt` 中有安装包的 SHA-256 值。可以用 `Get-FileHash .\SYSClean-Setup.exe` 查看本地文件的哈希。
 
 **键盘操作** &nbsp; `Ctrl+F` 聚焦当前页搜索框 · `F5` 刷新当前页 · `Esc` 取消空间分析。
 
@@ -88,11 +96,27 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\Smoke.Tests.ps1
 
 构建产物是仓库根目录的 `SYSClean.exe`。冒烟测试使用独立的临时样例，验证界面与核心流程。入口界面在 [SYSClean.ps1](SYSClean.ps1)，清理和分析逻辑在 [SYSClean.Core.psm1](src/SYSClean.Core.psm1)。
 
+要在本机制作安装包，执行：
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build-SYSCleanInstaller.ps1 -Version 0.1.1
+```
+
+产物位于 `dist\SYSClean-Setup.exe`。脚本会下载并校验 NSIS 编译器，也支持用 `-MakensisPath` 指定现有的编译器。上述命令只在本机生成文件。
+
 <details>
-<summary>开发与发版流程</summary>
+<summary>分支、测试与自动发版</summary>
 
 每次更改都从最新的 `main` 创建独立分支。提交并推送分支后，创建 Pull Request 到 `main`，检查通过后在 GitHub 合并。
 
-发布时，从已合并的源码生成并测试 EXE，创建新版本标签，然后把 EXE 上传到 [GitHub Releases](https://github.com/Leaves1H/SYSclean/releases) 的 **Assets**。
+Pull Request 会运行源码和安装测试，用于合并前验证。
+
+安装、源码、测试或发布流程相关改动合并到 `main` 后，[发布工作流](.github/workflows/release.yml) 会自动执行以下步骤：
+
+1. 在 GitHub Actions 的 Windows 环境测试源码并构建安装包。
+2. 实测安装、重复安装、桌面和开始菜单快捷方式、启动及卸载。
+3. 将安装包和 SHA-256 校验文件上传到 Release 草稿，核对上传后的哈希，随后发布。发布说明会写明安装方式、此次变更和对应源码提交。
+
+版本从已有稳定版本自动增加修订号，例如 `v0.1.0` → `v0.1.1`。纯 README 等文档修改不触发发版。失败时可在 [Actions](https://github.com/Leaves1H/SYSclean/actions) 查看日志并重跑失败流程。安装包和 EXE 都作为构建产物处理。
 
 </details>

@@ -1,0 +1,147 @@
+name: Publish Windows installer
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - 'SYSClean.ps1'
+      - 'Build-SYSClean*.ps1'
+      - 'src/**'
+      - 'installer/**'
+      - 'tests/**'
+      - '.github/workflows/release.yml'
+
+concurrency:
+  group: windows-installer-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.event_name == 'pull_request'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the PR
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Verify application and installation
+        shell: pwsh
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\Smoke.Tests.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Source smoke tests failed.' }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build-SYSCleanInstaller.ps1 -Version 0.0.0
+          if ($LASTEXITCODE -ne 0) { throw 'Installer build failed.' }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\Installer.Tests.ps1 -Installer .\dist\SYSClean-Setup.exe -Version 0.0.0
+          if ($LASTEXITCODE -ne 0) { throw 'Installation tests failed.' }
+
+  release:
+    if: github.event_name == 'push'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out the merged commit
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Choose a version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tracked = @((gh api "repos/$env:GITHUB_REPOSITORY/releases" --paginate --jq '.[] | [.tag_name, .target_commitish, .draft] | @tsv'))
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to read release metadata.' }
+          $releases = @(foreach ($row in $tracked) {
+            $parts = $row -split "\t"
+            if ($parts.Count -eq 3) { [pscustomobject]@{ Tag = $parts[0]; Target = $parts[1]; Draft = $parts[2] -eq 'true' } }
+          })
+          $publishedTag = $releases | Where-Object { $_.Target -eq $env:GITHUB_SHA -and -not $_.Draft } | Select-Object -First 1
+          if ($publishedTag) {
+            'skip=true' >> $env:GITHUB_OUTPUT
+            Write-Host "This commit is already published as $($publishedTag.Tag)."
+            exit 0
+          }
+          $stable = @(@(git tag --list 'v*') + @($releases | ForEach-Object Tag) |
+            Where-Object { $_ -match '^v\d+\.\d+\.\d+$' } |
+            Sort-Object { [version]$_.Substring(1) } -Descending -Unique)
+          $previous = $stable | Where-Object { $_ -notin @($releases | Where-Object Draft | ForEach-Object Tag) } | Select-Object -First 1
+          $draft = $releases | Where-Object { $_.Target -eq $env:GITHUB_SHA -and $_.Draft -and $_.Tag -match '^v\d+\.\d+\.\d+$' } | Select-Object -First 1
+          if ($draft) { $tag = $draft.Tag }
+          else {
+            $latest = if ($stable.Count -gt 0) { [version]$stable[0].Substring(1) } else { [version]'0.1.0' }
+            $tag = "v$($latest.Major).$($latest.Minor).$($latest.Build + 1)"
+          }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "version=$($tag.Substring(1))" >> $env:GITHUB_OUTPUT
+          "previous=$previous" >> $env:GITHUB_OUTPUT
+          ('reuse_draft=' + ([bool]$draft).ToString().ToLowerInvariant()) >> $env:GITHUB_OUTPUT
+
+      - name: Test and build the installer
+        if: steps.version.outputs.skip != 'true'
+        env:
+          APP_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\Smoke.Tests.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Source smoke tests failed.' }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build-SYSCleanInstaller.ps1 -Version $env:APP_VERSION
+          if ($LASTEXITCODE -ne 0) { throw 'Installer build failed.' }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\Installer.Tests.ps1 -Installer .\dist\SYSClean-Setup.exe -Version $env:APP_VERSION
+          if ($LASTEXITCODE -ne 0) { throw 'Installation tests failed.' }
+
+      - name: Publish the verified release
+        if: steps.version.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          PREVIOUS_TAG: ${{ steps.version.outputs.previous }}
+          REUSE_DRAFT: ${{ steps.version.outputs.reuse_draft }}
+        run: |
+          $hash = (Get-FileHash .\dist\SYSClean-Setup.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  SYSClean-Setup.exe" | Set-Content -LiteralPath .\dist\SHA256SUMS.txt -Encoding ascii
+          $range = if ($env:PREVIOUS_TAG) { "$($env:PREVIOUS_TAG)..$env:GITHUB_SHA" } else { $env:GITHUB_SHA }
+          $commits = @(git log --first-parent --format='%H' $range)
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read the release changes.' }
+          $changes = @(foreach ($commit in $commits) {
+            $subject = git show -s --format='%s' $commit
+            if ($subject -match '^Merge pull request #(\d+)') {
+              $prNumber = $Matches[1]
+              $prTitle = git show -s --format='%b' $commit | Where-Object { $_.Trim() } | Select-Object -First 1
+              if ($prTitle) { $subject = "$prTitle (#$prNumber)" }
+            }
+            "- $subject"
+          })
+          $notes = @(
+            '## 下载与安装',
+            '',
+            '在 Assets 下载 **SYSClean-Setup.exe**，双击运行安装向导。默认安装到当前用户的 %LOCALAPPDATA%\Programs\SYSClean，可在向导中选择位置。',
+            '安装会创建桌面和开始菜单快捷方式。卸载请前往 Windows 设置 → 应用 → 已安装的应用。清理记录保留在用户数据目录。',
+            '',
+            '## 本次更新',
+            ''
+          ) + $changes + @('', "源码提交：$env:GITHUB_SHA", "安装包 SHA-256：$hash")
+          $notes | Set-Content -LiteralPath .\dist\release-notes.md -Encoding utf8
+
+          if ($env:REUSE_DRAFT -eq 'true') {
+            gh release edit $env:TAG --title "SYSClean $env:TAG" --notes-file .\dist\release-notes.md
+            if ($LASTEXITCODE -ne 0) { throw 'Could not update the matching draft release.' }
+            gh release upload $env:TAG .\dist\SYSClean-Setup.exe .\dist\SHA256SUMS.txt --clobber
+          } else {
+            gh release create $env:TAG .\dist\SYSClean-Setup.exe .\dist\SHA256SUMS.txt --target $env:GITHUB_SHA --title "SYSClean $env:TAG" --notes-file .\dist\release-notes.md --draft
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Uploading release assets failed.' }
+          $filter = '.[] | select(.tag_name == "{0}") | .assets[] | select(.name == "SYSClean-Setup.exe") | .digest' -f $env:TAG
+          $assetHash = gh api "repos/$env:GITHUB_REPOSITORY/releases" --paginate --jq $filter
+          if ($LASTEXITCODE -ne 0 -or $assetHash -ne "sha256:$hash") { throw 'GitHub asset digest verification failed. The release stays a draft.' }
+          gh release edit $env:TAG --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { throw 'Publishing the verified release failed.' }

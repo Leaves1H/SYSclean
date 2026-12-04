@@ -11,6 +11,7 @@ on:
       - 'src/**'
       - 'installer/**'
       - 'tests/**'
+      - '.github/release/**'
       - '.github/workflows/release.yml'
 
 concurrency:
@@ -80,7 +81,8 @@ jobs:
           if ($draft) { $tag = $draft.Tag }
           else {
             $latest = if ($stable.Count -gt 0) { [version]$stable[0].Substring(1) } else { [version]'0.1.0' }
-            $tag = "v$($latest.Major).$($latest.Minor).$($latest.Build + 1)"
+            $minimum = [version](Get-Content -LiteralPath .\.github\release\minimum-version.txt -Raw).Trim()
+            $tag = if ($minimum -gt $latest) { "v$minimum" } else { "v$($latest.Major).$($latest.Minor).$($latest.Build + 1)" }
           }
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "version=$($tag.Substring(1))" >> $env:GITHUB_OUTPUT
@@ -121,15 +123,17 @@ jobs:
             }
             "- $subject"
           })
+          $curated = Join-Path .\.github\release "$env:TAG.md"
+          if (Test-Path -LiteralPath $curated) { $changes = @(Get-Content -LiteralPath $curated) }
           $notes = @(
-            '## 下载与安装',
+            '## Download and installation',
             '',
-            '在 Assets 下载 **SYSClean-Setup.exe**，双击运行安装向导。默认安装到当前用户的 %LOCALAPPDATA%\Programs\SYSClean，可在向导中选择位置。',
-            '安装会创建桌面和开始菜单快捷方式。卸载请前往 Windows 设置 → 应用 → 已安装的应用。清理记录保留在用户数据目录。',
+            'Download **SYSClean-Setup.exe** under Assets and run the Windows setup wizard. The default installation folder is `%LOCALAPPDATA%\Programs\SYSClean`. You can choose a different folder in the wizard.',
+            'Setup creates Desktop and Start menu shortcuts. To uninstall, open **Settings → Apps → Installed apps**. Cleanup history stays in your user data folder.',
             '',
-            '## 本次更新',
+            '## What’s new',
             ''
-          ) + $changes + @('', "源码提交：$env:GITHUB_SHA", "安装包 SHA-256：$hash")
+          ) + $changes + @('', "Source commit: $env:GITHUB_SHA", "Installer SHA-256: $hash")
           $notes | Set-Content -LiteralPath .\dist\release-notes.md -Encoding utf8
 
           if ($env:REUSE_DRAFT -eq 'true') {

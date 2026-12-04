@@ -79,7 +79,8 @@ try {
     foreach ($button in $buttons) {
         $pill = $button.Template.FindName('Pill', $button)
         $caption = $button.Template.FindName('Caption', $button)
-        Assert-True ($pill.CornerRadius.TopLeft -eq ($button.MinHeight / 2)) '胶囊圆角应与按钮高度一致'
+        $expectedRadius = if ($button.MinHeight -eq 32) { 9 } else { 11 }
+        Assert-True ($pill.CornerRadius.TopLeft -eq $expectedRadius) '按钮圆角应与设计稿一致'
         Assert-True (([Windows.Rect]::new($button.RenderSize)).Contains(
             $caption.TransformToAncestor($button).TransformBounds([Windows.Rect]::new($caption.RenderSize))
         )) '按钮文字必须完整落在按钮范围内'
@@ -107,11 +108,23 @@ try {
             Assert-True ($caption.Opacity -eq 1) '按钮状态不得淡化文字'
             if ($state -eq 'Focused') { Assert-True ($ring.Opacity -eq 1) '键盘聚焦应显示完整焦点环' }
             if ($state -eq 'Disabled') {
-                Assert-True (([Windows.Documents.TextElement]::GetForeground($caption).Color).ToString() -eq '#FF594C62') '禁用文字应保持可读'
+                Assert-True (([Windows.Documents.TextElement]::GetForeground($caption).Color).ToString() -eq '#FF677D99') '禁用文字应保持可读'
             }
         }
     }
 } finally { $buttonSource.Dispose() }
+
+$residualFixture = [pscustomobject]@{ Path = 'SYSClean-fixture'; Bytes = 1L; Selected = $false }
+$residualGrid = Find-Control 'ResidualGrid'
+Set-GridItems $residualGrid @($residualFixture)
+Update-ResidualSelection
+Assert-True (-not (Find-Control 'ResidualRemove').IsEnabled) '残留候选项默认不应勾选'
+$residualFixture.Selected = $true
+Update-ResidualSelection
+Assert-True ((Find-Control 'ResidualRemove').IsEnabled) '勾选候选目录后才应允许删除'
+Set-GridItems $residualGrid @()
+Update-ResidualSelection
+Assert-True (-not (Find-Control 'ResidualRemove').IsEnabled) '空列表应禁用删除按钮'
 
 # Render the real search control and check that its text has a usable viewport.
 $savedApps = $script:AllApps
@@ -177,11 +190,6 @@ Assert-True ($protectedPreview.Items.Count -eq 0 -and $protectedPreview.Descript
 # Check the UI flow with a synthetic target that cannot match any real cleanup rule.
 & {
     $flow = @{ Dialogs = 0; CleanupCalls = 0; Approve = $false; Message = '' }
-    function Show-Confirmation($Owner, [string]$Title, [string]$Message, [string]$Action) {
-        $flow.Dialogs++
-        $flow.Message = $Message
-        $flow.Approve
-    }
     function Clear-SCCleanupTarget($Target, [switch]$Confirmed) {
         if (-not $Confirmed) { throw 'The accepted confirmation must be passed to cleanup.' }
         $flow.CleanupCalls++
@@ -193,17 +201,30 @@ Assert-True ($protectedPreview.Items.Count -eq 0 -and $protectedPreview.Descript
     $target = [pscustomobject]@{
         Selected = $true; CanClean = $true; Risk = 'Caution'; Bytes = 0L; SizeText = '0 B'
         Category = 'Smoke test'; Path = 'SYSClean-smoke-test'; Drive = '!'; Kind = 'DirectoryContents'
-        Note = 'Synthetic caution message'
+        RiskLabel = '谨慎清理'; Note = 'Synthetic caution message'
     }
     Set-GridItems $systemGrid @($target)
+    $decisionTimer = [Windows.Threading.DispatcherTimer]::new()
+    $decisionTimer.Interval = [TimeSpan]::FromMilliseconds(30)
+    $decisionTimer.Add_Tick({
+        $decisionTimer.Stop()
+        $flow.Dialogs++
+        $flow.Message = (Find-Control 'CleanupConfirmCautionText').Text
+        $buttonName = if ($flow.Approve) { 'CleanupConfirmAccept' } else { 'CleanupConfirmCancel' }
+        (Find-Control $buttonName).RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    })
+    $decisionTimer.Start()
     Invoke-Cleanup $systemGrid 'Smoke test'
     Assert-True ($flow.Dialogs -eq 1 -and $flow.CleanupCalls -eq 0) '取消一次确认后应终止清理'
     Assert-True ($flow.Message -like '*Synthetic caution message*') '确认弹窗应展示谨慎项的风险'
 
     $flow.Approve = $true
     $flow.Dialogs = 0
+    $decisionTimer.Start()
     Invoke-Cleanup $systemGrid 'Smoke test'
     Assert-True ($flow.Dialogs -eq 1 -and $flow.CleanupCalls -eq 1) '谨慎项确认一次后应执行清理'
+    Assert-True ((Find-Control 'CleanupResultPage').Visibility -eq 'Visible') '清理完成应显示结果页'
+    Hide-FlowPage
     Set-GridItems $systemGrid $script:SystemTargets
 }
 

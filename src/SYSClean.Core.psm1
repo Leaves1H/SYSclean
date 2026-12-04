@@ -471,6 +471,7 @@ function Add-SCLargeFileCandidate {
         IsDirectory = $false; Available = $true; Bytes = $Length; Files = 1
         SizeText = ConvertTo-SizeText $Length
         ScanNote = $Entry.DirectoryName
+        Modified = $Entry.LastWriteTime
         Share = 0.0; ShareText = '—'
     })
     if ($Tracker.Largest.Count -eq $Tracker.Limit) {

@@ -15,15 +15,25 @@ $iconPath = Join-Path ([IO.Path]::GetTempPath()) ('SYSClean-' + [guid]::NewGuid(
 Add-Type -AssemblyName System.Drawing
 $bitmap = [Drawing.Bitmap]::new(64, 64)
 $graphics = [Drawing.Graphics]::FromImage($bitmap)
-$checkmark = [Drawing.Pen]::new([Drawing.Color]::FromArgb(87, 51, 148), 6)
-$background = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(230, 211, 253))
+$stroke = [Drawing.Pen]::new([Drawing.Color]::FromArgb(86, 125, 240), 1.65)
+$outline = [Drawing.Drawing2D.GraphicsPath]::new()
 try {
     $graphics.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::AntiAlias
-    $graphics.FillEllipse($background, 2, 2, 60, 60)
-    $checkmark.StartCap = [Drawing.Drawing2D.LineCap]::Round
-    $checkmark.EndCap = [Drawing.Drawing2D.LineCap]::Round
-    $graphics.DrawLines($checkmark, [Drawing.Point[]]@(
-        [Drawing.Point]::new(18, 33), [Drawing.Point]::new(28, 43), [Drawing.Point]::new(46, 22)
+    $graphics.ScaleTransform(64.0 / 24, 64.0 / 24)
+    $stroke.StartCap = [Drawing.Drawing2D.LineCap]::Round
+    $stroke.EndCap = [Drawing.Drawing2D.LineCap]::Round
+    $stroke.LineJoin = [Drawing.Drawing2D.LineJoin]::Round
+    # SYSClean shield from the Figma title bar, drawn in its original 24 px coordinate space.
+    $outline.AddLines([Drawing.Point[]]@(
+        [Drawing.Point]::new(12, 3), [Drawing.Point]::new(20, 6), [Drawing.Point]::new(20, 12)
+    ))
+    $outline.AddBezier(20, 12, 20, 17, 12, 21, 12, 21)
+    $outline.AddBezier(12, 21, 12, 21, 4, 17, 4, 12)
+    $outline.AddLine(4, 12, 4, 6)
+    $outline.CloseFigure()
+    $graphics.DrawPath($stroke, $outline)
+    $graphics.DrawLines($stroke, [Drawing.Point[]]@(
+        [Drawing.Point]::new(8, 12), [Drawing.Point]::new(11, 15), [Drawing.Point]::new(16, 9)
     ))
     $icon = [Drawing.Icon]::FromHandle($bitmap.GetHicon())
     $file = [IO.File]::Create($iconPath)
@@ -42,8 +52,8 @@ try {
     & $compiler @compilerArguments
     if ($LASTEXITCODE -ne 0) { throw "Compilation failed (exit code $LASTEXITCODE)." }
 } finally {
-    $checkmark.Dispose()
-    $background.Dispose()
+    $outline.Dispose()
+    $stroke.Dispose()
     $graphics.Dispose()
     $bitmap.Dispose()
     if ([IO.File]::Exists($iconPath)) { [IO.File]::Delete($iconPath) }

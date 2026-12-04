@@ -99,7 +99,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\Smoke.Tests.ps1
 要在本机制作安装包，执行：
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build-SYSCleanInstaller.ps1 -Version 0.1.1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build-SYSCleanInstaller.ps1 -Version 1.0.0
 ```
 
 产物位于 `dist\SYSClean-Setup.exe`。脚本会下载并校验 NSIS 编译器，也支持用 `-MakensisPath` 指定现有的编译器。上述命令只在本机生成文件。
@@ -117,6 +117,6 @@ Pull Request 会运行源码和安装测试，用于合并前验证。
 2. 实测安装、重复安装、桌面和开始菜单快捷方式、启动及卸载。
 3. 将安装包和 SHA-256 校验文件上传到 Release 草稿，核对上传后的哈希，随后发布。发布说明会写明安装方式、此次变更和对应源码提交。
 
-版本从已有稳定版本自动增加修订号，例如 `v0.1.0` → `v0.1.1`。纯 README 等文档修改不触发发版。失败时可在 [Actions](https://github.com/Leaves1H/SYSclean/actions) 查看日志并重跑失败流程。安装包和 EXE 都作为构建产物处理。
+版本默认自动增加修订号，例如 `v1.0.0` → `v1.0.1`。发大版本时，在发版分支修改 [最低发布版本](.github/release/minimum-version.txt)，并可在 `.github/release/` 加入对应版本的英文更新说明，例如 [v1.0.0.md](.github/release/v1.0.0.md)。纯 README 等文档修改不会触发发版。失败时可在 [Actions](https://github.com/Leaves1H/SYSclean/actions) 查看日志并重跑失败流程。安装包和 EXE 都作为构建产物处理。
 
 </details>

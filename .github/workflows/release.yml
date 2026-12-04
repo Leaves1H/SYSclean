@@ -131,7 +131,7 @@ jobs:
             'Download **SYSClean-Setup.exe** under Assets and run the Windows setup wizard. The default installation folder is `%LOCALAPPDATA%\Programs\SYSClean`. You can choose a different folder in the wizard.',
             'Setup creates Desktop and Start menu shortcuts. To uninstall, open **Settings → Apps → Installed apps**. Cleanup history stays in your user data folder.',
             '',
-            '## What’s new',
+            '## Release highlights',
             ''
           ) + $changes + @('', "Source commit: $env:GITHUB_SHA", "Installer SHA-256: $hash")
           $notes | Set-Content -LiteralPath .\dist\release-notes.md -Encoding utf8

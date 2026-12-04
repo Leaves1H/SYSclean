@@ -19,27 +19,29 @@ $xaml = @'
         WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
         Background="#E4EDF5" FontFamily="Noto Sans SC, Microsoft YaHei UI, Segoe UI"
         FontSize="13" Foreground="#344E6E" UseLayoutRounding="True">
-  <shell:WindowChrome.WindowChrome><shell:WindowChrome CaptionHeight="52" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/></shell:WindowChrome.WindowChrome>
+  <shell:WindowChrome.WindowChrome><shell:WindowChrome CaptionHeight="52" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="20" UseAeroCaptionButtons="False"/></shell:WindowChrome.WindowChrome>
   <Window.Resources>
     <SolidColorBrush x:Key="Ink" Color="#344E6E"/>
     <SolidColorBrush x:Key="Muted" Color="#596F8B"/>
     <SolidColorBrush x:Key="Paper" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="Accent" Color="#5578CC"/>
+    <SolidColorBrush x:Key="Glyph" Color="#8095AE"/>
+    <FontFamily x:Key="MetricFont">JetBrains Mono, Consolas</FontFamily>
     <LinearGradientBrush x:Key="FeatureWash" StartPoint="0,0" EndPoint="1,1">
-      <GradientStop Color="#F8FBFF" Offset="0"/>
-      <GradientStop Color="#EAF3FD" Offset=".56"/>
-      <GradientStop Color="#E3E6FC" Offset="1"/>
+      <GradientStop Color="#C4FFFFFF" Offset="0"/>
+      <GradientStop Color="#A8F6F9FF" Offset=".56"/>
+      <GradientStop Color="#B3F8F8FD" Offset="1"/>
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="ShellWash" StartPoint="0,0" EndPoint="1,1">
       <GradientStop Color="#F1F7FB" Offset="0"/><GradientStop Color="#E4EDF5" Offset=".365"/><GradientStop Color="#E9E9F7" Offset=".73"/>
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="PrimaryWash" StartPoint="0,0" EndPoint="1,0">
-      <GradientStop Color="#3786DA" Offset="0"/><GradientStop Color="#6958DC" Offset="1"/>
+      <GradientStop Color="#438FE9" Offset="0"/><GradientStop Color="#7668EE" Offset="1"/>
     </LinearGradientBrush>
     <Style x:Key="GlassCard" TargetType="Border">
       <Setter Property="Background" Value="#9EFFFFFF"/><Setter Property="BorderBrush" Value="#E6FFFFFF"/>
       <Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="20"/><Setter Property="Padding" Value="20,18"/>
-      <Setter Property="Effect"><Setter.Value><DropShadowEffect Color="#657FAD" BlurRadius="26" ShadowDepth="5" Direction="280" Opacity=".10"/></Setter.Value></Setter>
+      <Setter Property="Effect"><Setter.Value><DropShadowEffect Color="#657FAD" BlurRadius="28" ShadowDepth="12" Direction="288" Opacity=".09"/></Setter.Value></Setter>
     </Style>
     <Style x:Key="Meta" TargetType="TextBlock">
       <Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="FontSize" Value="12"/>
@@ -146,34 +148,48 @@ $xaml = @'
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
+    <Style x:Key="NavigationKeyboardFocus" TargetType="Control">
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Control">
+        <Border Background="#567DF0" Width="3" Height="16" Margin="5,0,0,0" CornerRadius="1.5"
+                HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"/>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
     <Style x:Key="NavigationItem" TargetType="TabItem">
       <Setter Property="Height" Value="46"/><Setter Property="Margin" Value="0,0,0,8"/>
-      <Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Foreground" Value="#617D9D"/><Setter Property="FontSize" Value="12"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource NavigationKeyboardFocus}"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabItem">
-        <Border x:Name="NavigationSurface" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="13" Padding="13,0">
-          <ContentPresenter ContentSource="Header" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
-        </Border>
+        <Grid Background="Transparent">
+          <Border x:Name="NavigationSurface" Background="#D1FFFFFF" CornerRadius="13" Opacity="0" IsHitTestVisible="False">
+            <Border.Effect><DropShadowEffect Color="#5475A9" BlurRadius="12" ShadowDepth="5.4" Direction="292" Opacity=".16"/></Border.Effect>
+          </Border>
+          <Border x:Name="NavigationHover" Background="#76FFFFFF" CornerRadius="13" Visibility="Collapsed" IsHitTestVisible="False"/>
+          <ContentPresenter ContentSource="Header" Margin="14,0" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
+        </Grid>
         <ControlTemplate.Triggers>
-          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="NavigationSurface" Property="Background" Value="#76FFFFFF"/></Trigger>
+          <MultiTrigger>
+            <MultiTrigger.Conditions><Condition Property="IsMouseOver" Value="True"/><Condition Property="IsSelected" Value="False"/></MultiTrigger.Conditions>
+            <Setter TargetName="NavigationHover" Property="Visibility" Value="Visible"/>
+          </MultiTrigger>
           <Trigger Property="IsSelected" Value="True">
-            <Setter Property="Foreground" Value="#4668BE"/><Setter TargetName="NavigationSurface" Property="Background" Value="#D1FFFFFF"/>
-            <Setter TargetName="NavigationSurface" Property="BorderBrush" Value="White"/>
-            <Setter TargetName="NavigationSurface" Property="Effect"><Setter.Value><DropShadowEffect Color="#5475A9" BlurRadius="12" ShadowDepth="3" Opacity=".12"/></Setter.Value></Setter>
+            <Setter Property="Foreground" Value="#4668BE"/><Setter TargetName="NavigationSurface" Property="Opacity" Value="1"/>
           </Trigger>
-          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="NavigationSurface" Property="BorderBrush" Value="#718DE0"/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style x:Key="ViewSegment" TargetType="ListBoxItem">
-      <Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="Background" Value="Transparent"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="1,0"/>
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="Background" Value="Transparent"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="2,0"/><Setter Property="FontSize" Value="12"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
         <Border x:Name="Segment" Background="{TemplateBinding Background}" CornerRadius="9" BorderThickness="1" BorderBrush="Transparent" Padding="9,0">
           <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
         </Border>
         <ControlTemplate.Triggers>
           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Segment" Property="Background" Value="#70FFFFFF"/></Trigger>
-          <Trigger Property="IsSelected" Value="True"><Setter TargetName="Segment" Property="Background" Value="#E6FFFFFF"/><Setter Property="Foreground" Value="#496CC2"/></Trigger>
+          <Trigger Property="IsSelected" Value="True">
+            <Setter TargetName="Segment" Property="Background" Value="#E6FFFFFF"/><Setter Property="Foreground" Value="#496CC2"/>
+            <Setter TargetName="Segment" Property="Effect"><Setter.Value><DropShadowEffect Color="#6B86AE" BlurRadius="6" ShadowDepth="2" Direction="297" Opacity=".10"/></Setter.Value></Setter>
+          </Trigger>
           <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Segment" Property="BorderBrush" Value="#718DE0"/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
@@ -258,16 +274,22 @@ $xaml = @'
     <Style TargetType="DataGrid">
       <Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/>
       <Setter Property="GridLinesVisibility" Value="None"/><Setter Property="Foreground" Value="{StaticResource Ink}"/>
-      <Setter Property="RowHeight" Value="46"/><Setter Property="HeadersVisibility" Value="Column"/>
+      <Setter Property="RowHeight" Value="46"/><Setter Property="HeadersVisibility" Value="Column"/><Setter Property="FontSize" Value="12"/>
       <Setter Property="CanUserAddRows" Value="False"/><Setter Property="CanUserDeleteRows" Value="False"/>
       <Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="SelectionMode" Value="Single"/>
       <Setter Property="SelectionUnit" Value="FullRow"/><Setter Property="CanUserResizeRows" Value="False"/>
     </Style>
     <Style TargetType="DataGridRow">
       <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{StaticResource Ink}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DataGridRow">
+        <Grid Background="Transparent" SnapsToDevicePixels="True">
+          <Border x:Name="RowSurface" Background="{TemplateBinding Background}" CornerRadius="10" Margin="0,2" IsHitTestVisible="False"/>
+          <DataGridCellsPresenter ItemsPanel="{TemplateBinding ItemsPanel}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+        </Grid>
+      </ControlTemplate></Setter.Value></Setter>
       <Style.Triggers>
         <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#7FEBF3FE"/></Trigger>
-        <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#E5EEFC"/></Trigger>
+        <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#C7E5EDFC"/><Setter Property="Foreground" Value="#4569BA"/></Trigger>
       </Style.Triggers>
     </Style>
     <Style TargetType="DataGridColumnHeader">
@@ -283,9 +305,23 @@ $xaml = @'
         </Border>
       </ControlTemplate></Setter.Value></Setter>
       <Style.Triggers>
-        <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{StaticResource Ink}"/></Trigger>
+        <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#4569BA"/></Trigger>
       </Style.Triggers>
     </Style>
+    <DataTemplate x:Key="PreviewSampleName">
+      <TextBlock Text="{Binding}" ToolTip="{Binding}" Style="{StaticResource Meta}" FontFamily="{StaticResource MetricFont}" FontSize="11" Margin="0,0,0,4"/>
+    </DataTemplate>
+    <DataTemplate x:Key="RiskListTemplate">
+      <TextBlock Text="{Binding RiskLabel}" ToolTip="{Binding Note}" VerticalAlignment="Center" FontSize="12">
+        <TextBlock.Style><Style TargetType="TextBlock">
+          <Setter Property="Foreground" Value="#327668"/>
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding Risk}" Value="Caution"><Setter Property="Foreground" Value="#896329"/></DataTrigger>
+            <DataTrigger Binding="{Binding Risk}" Value="Blocked"><Setter Property="Foreground" Value="#81565C"/></DataTrigger>
+          </Style.Triggers>
+        </Style></TextBlock.Style>
+      </TextBlock>
+    </DataTemplate>
     <DataTemplate x:Key="RiskTemplate">
       <Border HorizontalAlignment="Left" VerticalAlignment="Center" Padding="9,4" CornerRadius="12" ToolTip="{Binding Note}">
         <Border.Style><Style TargetType="Border">
@@ -336,42 +372,57 @@ $xaml = @'
         <Path Data="M4.25 4.25L12.75 12.75M4.25 12.75L12.75 4.25" Stroke="#8190A3" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
     </Canvas></Viewbox></DataTemplate>
     <DataTemplate x:Key="GridIcon"><Viewbox Stretch="Uniform"><Canvas Width="19" Height="19">
-        <Path Data="M3.95833 2.375H6.33333C7.20778 2.375 7.91667 3.08388 7.91667 3.95833V6.33333C7.91667 7.20778 7.20778 7.91667 6.33333 7.91667H3.95833C3.08388 7.91667 2.375 7.20778 2.375 6.33333V3.95833C2.375 3.08388 3.08388 2.375 3.95833 2.375Z" Stroke="#5579E8" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-        <Path Data="M12.6667 2.375H15.0417C15.9161 2.375 16.625 3.08388 16.625 3.95833V6.33333C16.625 7.20778 15.9161 7.91667 15.0417 7.91667H12.6667C11.7922 7.91667 11.0833 7.20778 11.0833 6.33333V3.95833C11.0833 3.08388 11.7922 2.375 12.6667 2.375Z" Stroke="#5579E8" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-        <Path Data="M3.95833 11.0833H6.33333C7.20778 11.0833 7.91667 11.7922 7.91667 12.6667V15.0417C7.91667 15.9161 7.20778 16.625 6.33333 16.625H3.95833C3.08388 16.625 2.375 15.9161 2.375 15.0417V12.6667C2.375 11.7922 3.08388 11.0833 3.95833 11.0833Z" Stroke="#5579E8" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-        <Path Data="M12.6667 11.0833H15.0417C15.9161 11.0833 16.625 11.7922 16.625 12.6667V15.0417C16.625 15.9161 15.9161 16.625 15.0417 16.625H12.6667C11.7922 16.625 11.0833 15.9161 11.0833 15.0417V12.6667C11.0833 11.7922 11.7922 11.0833 12.6667 11.0833Z" Stroke="#5579E8" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+        <Path Data="M3.95833 2.375H6.33333C7.20778 2.375 7.91667 3.08388 7.91667 3.95833V6.33333C7.91667 7.20778 7.20778 7.91667 6.33333 7.91667H3.95833C3.08388 7.91667 2.375 7.20778 2.375 6.33333V3.95833C2.375 3.08388 3.08388 2.375 3.95833 2.375Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentControl}}" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+        <Path Data="M12.6667 2.375H15.0417C15.9161 2.375 16.625 3.08388 16.625 3.95833V6.33333C16.625 7.20778 15.9161 7.91667 15.0417 7.91667H12.6667C11.7922 7.91667 11.0833 7.20778 11.0833 6.33333V3.95833C11.0833 3.08388 11.7922 2.375 12.6667 2.375Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentControl}}" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+        <Path Data="M3.95833 11.0833H6.33333C7.20778 11.0833 7.91667 11.7922 7.91667 12.6667V15.0417C7.91667 15.9161 7.20778 16.625 6.33333 16.625H3.95833C3.08388 16.625 2.375 15.9161 2.375 15.0417V12.6667C2.375 11.7922 3.08388 11.0833 3.95833 11.0833Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentControl}}" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+        <Path Data="M12.6667 11.0833H15.0417C15.9161 11.0833 16.625 11.7922 16.625 12.6667V15.0417C16.625 15.9161 15.9161 16.625 15.0417 16.625H12.6667C11.7922 16.625 11.0833 15.9161 11.0833 15.0417V12.6667C11.0833 11.7922 11.7922 11.0833 12.6667 11.0833Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentControl}}" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
     </Canvas></Viewbox></DataTemplate>
     <DataTemplate x:Key="DiskIcon"><Viewbox Stretch="Uniform"><Canvas Width="19" Height="19">
-        <Path Data="M4.75 3.95833H14.25C15.5617 3.95833 16.625 5.02166 16.625 6.33333V12.6667C16.625 13.9783 15.5617 15.0417 14.25 15.0417H4.75C3.43832 15.0417 2.375 13.9783 2.375 12.6667V6.33333C2.375 5.02166 3.43832 3.95833 4.75 3.95833Z" Stroke="#8193AA" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-        <Path Data="M2.375 10.2917H16.625M12.6667 12.6667H14.25" Stroke="#8193AA" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+        <Path Data="M4.75 3.95833H14.25C15.5617 3.95833 16.625 5.02166 16.625 6.33333V12.6667C16.625 13.9783 15.5617 15.0417 14.25 15.0417H4.75C3.43832 15.0417 2.375 13.9783 2.375 12.6667V6.33333C2.375 5.02166 3.43832 3.95833 4.75 3.95833Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentControl}}" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+        <Path Data="M2.375 10.2917H16.625M12.6667 12.6667H14.25" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentControl}}" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
     </Canvas></Viewbox></DataTemplate>
     <DataTemplate x:Key="FolderIcon"><Viewbox Stretch="Uniform"><Canvas Width="19" Height="19">
-        <Path Data="M2.375 6.33333V4.75C2.375 4.33007 2.54181 3.92735 2.83875 3.63041C3.13568 3.33348 3.53841 3.16667 3.95833 3.16667H7.91667L9.5 5.54167H15.0417C15.4616 5.54167 15.8643 5.70848 16.1613 6.00541C16.4582 6.30235 16.625 6.70507 16.625 7.125V14.25C16.625 14.6699 16.4582 15.0727 16.1613 15.3696C15.8643 15.6665 15.4616 15.8333 15.0417 15.8333H3.95833C3.53841 15.8333 3.13568 15.6665 2.83875 15.3696C2.54181 15.0727 2.375 14.6699 2.375 14.25V6.33333Z" Stroke="#8193AA" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+        <Path Data="M2.375 6.33333V4.75C2.375 4.33007 2.54181 3.92735 2.83875 3.63041C3.13568 3.33348 3.53841 3.16667 3.95833 3.16667H7.91667L9.5 5.54167H15.0417C15.4616 5.54167 15.8643 5.70848 16.1613 6.00541C16.4582 6.30235 16.625 6.70507 16.625 7.125V14.25C16.625 14.6699 16.4582 15.0727 16.1613 15.3696C15.8643 15.6665 15.4616 15.8333 15.0417 15.8333H3.95833C3.53841 15.8333 3.13568 15.6665 2.83875 15.3696C2.54181 15.0727 2.375 14.6699 2.375 14.25V6.33333Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentControl}}" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+    </Canvas></Viewbox></DataTemplate>
+    <DataTemplate x:Key="FileIcon"><Viewbox Stretch="Uniform"><Canvas Width="18" Height="18">
+        <Path Data="M4.5 2.25H10.5L14.25 6V15.75H4.5V2.25Z" Stroke="#8198B3" StrokeThickness="1.2" StrokeLineJoin="Round"/>
+        <Path Data="M10.5 2.25V6.75H14.25M6.75 10.5H12M6.75 12.75H10.5" Stroke="#8198B3" StrokeThickness="1.2" StrokeLineJoin="Round"/>
     </Canvas></Viewbox></DataTemplate>
     <DataTemplate x:Key="AppsIcon"><Viewbox Stretch="Uniform"><Canvas Width="19" Height="19">
-        <Path Data="M3.95833 2.375H6.33333C7.20778 2.375 7.91667 3.08388 7.91667 3.95833V6.33333C7.91667 7.20778 7.20778 7.91667 6.33333 7.91667H3.95833C3.08388 7.91667 2.375 7.20778 2.375 6.33333V3.95833C2.375 3.08388 3.08388 2.375 3.95833 2.375Z" Stroke="#8193AA" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-        <Path Data="M12.6667 2.375H15.0417C15.9161 2.375 16.625 3.08388 16.625 3.95833V6.33333C16.625 7.20778 15.9161 7.91667 15.0417 7.91667H12.6667C11.7922 7.91667 11.0833 7.20778 11.0833 6.33333V3.95833C11.0833 3.08388 11.7922 2.375 12.6667 2.375Z" Stroke="#8193AA" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-        <Path Data="M3.95833 11.0833H6.33333C7.20778 11.0833 7.91667 11.7922 7.91667 12.6667V15.0417C7.91667 15.9161 7.20778 16.625 6.33333 16.625H3.95833C3.08388 16.625 2.375 15.9161 2.375 15.0417V12.6667C2.375 11.7922 3.08388 11.0833 3.95833 11.0833Z" Stroke="#8193AA" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-        <Path Data="M11.0833 13.4583H16.625M13.8542 10.6875V16.2292" Stroke="#8193AA" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+        <Path Data="M3.95833 2.375H6.33333C7.20778 2.375 7.91667 3.08388 7.91667 3.95833V6.33333C7.91667 7.20778 7.20778 7.91667 6.33333 7.91667H3.95833C3.08388 7.91667 2.375 7.20778 2.375 6.33333V3.95833C2.375 3.08388 3.08388 2.375 3.95833 2.375Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentControl}}" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+        <Path Data="M12.6667 2.375H15.0417C15.9161 2.375 16.625 3.08388 16.625 3.95833V6.33333C16.625 7.20778 15.9161 7.91667 15.0417 7.91667H12.6667C11.7922 7.91667 11.0833 7.20778 11.0833 6.33333V3.95833C11.0833 3.08388 11.7922 2.375 12.6667 2.375Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentControl}}" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+        <Path Data="M3.95833 11.0833H6.33333C7.20778 11.0833 7.91667 11.7922 7.91667 12.6667V15.0417C7.91667 15.9161 7.20778 16.625 6.33333 16.625H3.95833C3.08388 16.625 2.375 15.9161 2.375 15.0417V12.6667C2.375 11.7922 3.08388 11.0833 3.95833 11.0833Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentControl}}" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+        <Path Data="M11.0833 13.4583H16.625M13.8542 10.6875V16.2292" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentControl}}" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
     </Canvas></Viewbox></DataTemplate>
     <DataTemplate x:Key="ChartIcon"><Viewbox Stretch="Uniform"><Canvas Width="19" Height="19">
-        <Path Data="M9.5 2.375V9.5H16.625C16.625 10.9092 16.2071 12.2867 15.4242 13.4584C14.6413 14.6301 13.5285 15.5434 12.2266 16.0826C10.9247 16.6219 9.4921 16.763 8.10998 16.4881C6.72787 16.2132 5.45831 15.5346 4.46186 14.5381C3.46542 13.5417 2.78682 12.2721 2.5119 10.89C2.23699 9.5079 2.37808 8.0753 2.91736 6.77338C3.45663 5.47146 4.36986 4.35868 5.54156 3.57578C6.71326 2.79287 8.09081 2.375 9.5 2.375Z" Stroke="#8193AA" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-        <Path Data="M12.6667 3.0875C14.0771 3.78175 15.2182 4.92295 15.9125 6.33333H12.6667V3.0875Z" Stroke="#8193AA" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+        <Path Data="M9.5 2.375V9.5H16.625C16.625 10.9092 16.2071 12.2867 15.4242 13.4584C14.6413 14.6301 13.5285 15.5434 12.2266 16.0826C10.9247 16.6219 9.4921 16.763 8.10998 16.4881C6.72787 16.2132 5.45831 15.5346 4.46186 14.5381C3.46542 13.5417 2.78682 12.2721 2.5119 10.89C2.23699 9.5079 2.37808 8.0753 2.91736 6.77338C3.45663 5.47146 4.36986 4.35868 5.54156 3.57578C6.71326 2.79287 8.09081 2.375 9.5 2.375Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentControl}}" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+        <Path Data="M12.6667 3.0875C14.0771 3.78175 15.2182 4.92295 15.9125 6.33333H12.6667V3.0875Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentControl}}" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
     </Canvas></Viewbox></DataTemplate>
     <DataTemplate x:Key="ClockIcon"><Viewbox Stretch="Uniform"><Canvas Width="19" Height="19">
-        <Path Data="M16.625 9.5C16.625 13.435 13.435 16.625 9.5 16.625C5.56497 16.625 2.375 13.435 2.375 9.5C2.375 5.56497 5.56497 2.375 9.5 2.375C13.435 2.375 16.625 5.56497 16.625 9.5Z" Stroke="#8193AA" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-        <Path Data="M9.5 5.54167V9.5L11.875 11.0833" Stroke="#8193AA" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+        <Path Data="M16.625 9.5C16.625 13.435 13.435 16.625 9.5 16.625C5.56497 16.625 2.375 13.435 2.375 9.5C2.375 5.56497 5.56497 2.375 9.5 2.375C13.435 2.375 16.625 5.56497 16.625 9.5Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentControl}}" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+        <Path Data="M9.5 5.54167V9.5L11.875 11.0833" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentControl}}" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
     </Canvas></Viewbox></DataTemplate>
     <DataTemplate x:Key="LockIcon"><Viewbox Stretch="Uniform"><Canvas Width="18" Height="18">
         <Path Data="M5.25 7.5H12.75C13.5784 7.5 14.25 8.17157 14.25 9V14.25C14.25 15.0784 13.5784 15.75 12.75 15.75H5.25C4.42157 15.75 3.75 15.0784 3.75 14.25V9C3.75 8.17157 4.42157 7.5 5.25 7.5Z" Stroke="#8095AE" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
         <Path Data="M6 7.5V5.25C6 4.45435 6.31607 3.69129 6.87868 3.12868C7.44129 2.56607 8.20435 2.25 9 2.25C9.79565 2.25 10.5587 2.56607 11.1213 3.12868C11.6839 3.69129 12 4.45435 12 5.25V7.5" Stroke="#8095AE" Fill="Transparent" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
     </Canvas></Viewbox></DataTemplate>
+
+    <DataTemplate x:Key="UpdatedPill">
+      <Border Background="#8CFFFFFF" BorderBrush="#E6FFFFFF" BorderThickness="1" CornerRadius="10" Padding="12,7">
+        <StackPanel Orientation="Horizontal">
+          <ContentControl Width="15" Height="15" Foreground="{StaticResource Glyph}" ContentTemplate="{StaticResource ClockIcon}"/>
+          <TextBlock Text="刚刚更新" Style="{StaticResource Meta}" FontSize="11" Margin="6,0,0,0" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
   </Window.Resources>
   <Grid Background="{StaticResource ShellWash}">
     <Grid.RowDefinitions><RowDefinition Height="52"/><RowDefinition/><RowDefinition Height="32"/></Grid.RowDefinitions>
-    <Ellipse Width="620" Height="520" Margin="0,-235,65,0" HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False" Grid.RowSpan="3">
-      <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#6694C9EA"/><GradientStop Color="#0094C9EA" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
-    </Ellipse>
+    <Border Grid.RowSpan="3" IsHitTestVisible="False">
+      <Border.Background><RadialGradientBrush Center=".70,.10" GradientOrigin=".70,.06" RadiusX=".48" RadiusY=".53">
+        <GradientStop Color="#88AED8F0" Offset="0"/><GradientStop Color="#69AED8F0" Offset=".44"/><GradientStop Color="#00AED8F0" Offset="1"/>
+      </RadialGradientBrush></Border.Background>
+    </Border>
     <Border Background="#45FFFFFF">
       <DockPanel Margin="24,0,13,0">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
@@ -418,20 +469,18 @@ $xaml = @'
         </Grid>
       </ControlTemplate></TabControl.Template>
       <TabItem x:Name="OverviewTab" Header="存储概览" Style="{StaticResource NavigationItem}">
-        <TabItem.HeaderTemplate><DataTemplate><StackPanel Orientation="Horizontal"><ContentControl Width="19" Height="19" ContentTemplate="{StaticResource GridIcon}" /><TextBlock Text="{Binding}" Margin="11,0,0,0" VerticalAlignment="Center"/></StackPanel></DataTemplate></TabItem.HeaderTemplate>
+        <TabItem.HeaderTemplate><DataTemplate><StackPanel Orientation="Horizontal"><ContentControl Width="19" Height="19" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" ContentTemplate="{StaticResource GridIcon}" /><TextBlock Text="{Binding}" Margin="11,0,0,0" VerticalAlignment="Center"/></StackPanel></DataTemplate></TabItem.HeaderTemplate>
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,0,7">
           <StackPanel>
           <DockPanel Margin="0,0,0,22">
-            <Border DockPanel.Dock="Right" Background="#8CFFFFFF" BorderBrush="#E6FFFFFF" BorderThickness="1" CornerRadius="10" Padding="12,7" VerticalAlignment="Center">
-              <StackPanel Orientation="Horizontal"><ContentControl Width="15" Height="15" ContentTemplate="{StaticResource ClockIcon}" /><TextBlock Text="刚刚更新" Style="{StaticResource Meta}" FontSize="11" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel>
-            </Border>
+            <ContentControl DockPanel.Dock="Right" VerticalAlignment="Center" ContentTemplate="{StaticResource UpdatedPill}"/>
             <StackPanel>
               <TextBlock Text="存储概览" Style="{StaticResource PageTitle}"/>
               <TextBlock  Text="先看清空间，再动手清理。" Style="{StaticResource Meta}" Margin="0,6,8,0"/>
             </StackPanel>
           </DockPanel>
             <Border Style="{StaticResource GlassCard}" MinHeight="220" CornerRadius="22" Background="{StaticResource FeatureWash}" Padding="24,22" Margin="0,0,0,20">
-              <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="269"/><ColumnDefinition Width="1*" MaxWidth="235"/><ColumnDefinition Width="0.7*" MaxWidth="150"/></Grid.ColumnDefinitions>
+              <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="269"/><ColumnDefinition Width="1*" MaxWidth="273"/><ColumnDefinition Width="0.7*" MaxWidth="150"/></Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                   <TextBlock Text="STORAGE AT A GLANCE" Style="{StaticResource Meta}" FontSize="10" Margin="0,0,0,12"/>
                   <TextBlock Text="给你的磁盘，留一点余地。" FontSize="23" FontWeight="Medium" Foreground="{StaticResource Ink}" TextWrapping="Wrap"/>
@@ -443,7 +492,7 @@ $xaml = @'
                 </StackPanel>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,20,0">
                   <TextBlock Text="固定磁盘可用空间" Style="{StaticResource Meta}"/>
-                  <TextBlock x:Name="OverviewFreeSpace" Text="—" FontSize="34" FontFamily="Consolas" Foreground="{StaticResource Accent}" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock x:Name="OverviewFreeSpace" Text="—" FontSize="34" FontFamily="{StaticResource MetricFont}" Foreground="{StaticResource Accent}" TextTrimming="CharacterEllipsis"/>
                   <ProgressBar x:Name="OverviewUsage" Height="6" Maximum="100" Background="#DCE6F0" Foreground="#7187EE" BorderThickness="0" Margin="0,6" AutomationProperties.Name="可用空间比例"/>
                   <TextBlock x:Name="OverviewCapacity" Text="正在读取磁盘" Style="{StaticResource Meta}"/>
                 </StackPanel>
@@ -454,7 +503,7 @@ $xaml = @'
                     <Path.Stroke><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#40ABD9"/><GradientStop Color="#8170F2" Offset="1"/></LinearGradientBrush></Path.Stroke>
                   </Path>
                   <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <TextBlock x:Name="OverviewPercent" Text="—" FontSize="26" FontFamily="Consolas" HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="OverviewPercent" Text="—" FontSize="26" FontFamily="{StaticResource MetricFont}" HorizontalAlignment="Center"/>
                     <TextBlock Text="可用空间" Style="{StaticResource Meta}" FontSize="11" HorizontalAlignment="Center"/>
                   </StackPanel>
                 </Grid>
@@ -465,18 +514,18 @@ $xaml = @'
               <TextBlock DockPanel.Dock="Right" x:Name="OverviewDiskCount" Style="{StaticResource Meta}"/>
               <TextBlock Text="我的磁盘" Style="{StaticResource CardTitle}"/>
             </DockPanel>
-            <ItemsControl x:Name="OverviewDriveList">
+            <ItemsControl x:Name="OverviewDriveList" Margin="-9,0">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate><DataTemplate>
-                <Border Style="{StaticResource GlassCard}" Height="178" CornerRadius="22" Padding="24,22" Margin="0,0,9,18">
+                <Border Style="{StaticResource GlassCard}" Height="178" CornerRadius="22" Padding="24,22" Margin="9,0,9,18">
                   <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <DockPanel>
                       <TextBlock DockPanel.Dock="Right" Text="{Binding Health}" Foreground="{Binding HealthBrush}" FontSize="11" VerticalAlignment="Center"/>
-                      <ContentControl Width="22" Height="22" ContentTemplate="{StaticResource DiskIcon}" DockPanel.Dock="Left" Margin="0,0,10,0"/>
+                      <ContentControl Width="22" Height="22" Foreground="{StaticResource Glyph}" ContentTemplate="{StaticResource DiskIcon}" DockPanel.Dock="Left" Margin="0,0,10,0"/>
                       <TextBlock Text="{Binding Label}" Style="{StaticResource CardTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
                     <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center">
-                      <TextBlock Text="{Binding Free}" FontFamily="Consolas" FontSize="27" Foreground="{StaticResource Ink}"/>
+                      <TextBlock Text="{Binding Free}" FontFamily="{StaticResource MetricFont}" FontSize="27" Foreground="{StaticResource Ink}"/>
                       <TextBlock Text="{Binding Total}" Style="{StaticResource Meta}" Margin="6,0,0,4" VerticalAlignment="Bottom"/>
                     </StackPanel>
                     <Grid Grid.Row="2" Height="6"><Grid.ColumnDefinitions><ColumnDefinition Width="{Binding UsedTrack}"/><ColumnDefinition Width="{Binding FreeTrack}"/></Grid.ColumnDefinitions>
@@ -493,14 +542,14 @@ $xaml = @'
             </ItemsControl>
             <TextBlock x:Name="OverviewEmpty" Text="没有检测到可读取的固定磁盘" Style="{StaticResource Meta}" Visibility="Collapsed" Margin="0,0,0,18"/>
             <Border Style="{StaticResource GlassCard}" Height="100" CornerRadius="22" Padding="24,16">
-              <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="40"/><ColumnDefinition Width="*"/><ColumnDefinition Width="160"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <ContentControl Width="26" Height="26" ContentTemplate="{StaticResource ClockIcon}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+              <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="40"/><ColumnDefinition Width="*"/><ColumnDefinition Width="180"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <ContentControl Width="26" Height="26" Foreground="{StaticResource Glyph}" ContentTemplate="{StaticResource ClockIcon}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                   <TextBlock Text="上次清理，让空间更轻盈" Style="{StaticResource CardTitle}"/>
                   <TextBlock x:Name="OverviewLastDetail" Text="清理结束后会在这里显示结果。" Style="{StaticResource Meta}" TextWrapping="Wrap" Margin="0,5,8,0"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                  <TextBlock x:Name="OverviewLastAmount" Text="—" FontSize="24" FontFamily="Consolas" Foreground="{StaticResource Accent}"/>
+                  <TextBlock x:Name="OverviewLastAmount" Text="—" FontSize="24" FontFamily="{StaticResource MetricFont}" Foreground="{StaticResource Accent}"/>
                   <TextBlock Text="已释放空间" Style="{StaticResource Meta}"/>
                 </StackPanel>
                 <Button Grid.Column="3" x:Name="OverviewHistory" Content="查看清理记录  →" VerticalAlignment="Center" Style="{StaticResource SecondaryButton}"/>
@@ -510,30 +559,28 @@ $xaml = @'
         </ScrollViewer>
       </TabItem>
       <TabItem x:Name="SystemTab" Header="系统盘清理" Style="{StaticResource NavigationItem}">
-        <TabItem.HeaderTemplate><DataTemplate><StackPanel Orientation="Horizontal"><ContentControl Width="19" Height="19" ContentTemplate="{StaticResource DiskIcon}" /><TextBlock Text="{Binding}" Margin="11,0,0,0" VerticalAlignment="Center"/></StackPanel></DataTemplate></TabItem.HeaderTemplate>
+        <TabItem.HeaderTemplate><DataTemplate><StackPanel Orientation="Horizontal"><ContentControl Width="19" Height="19" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" ContentTemplate="{StaticResource DiskIcon}" /><TextBlock Text="{Binding}" Margin="11,0,0,0" VerticalAlignment="Center"/></StackPanel></DataTemplate></TabItem.HeaderTemplate>
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <DockPanel Margin="0,0,0,22">
-            <Border DockPanel.Dock="Right" Background="#8CFFFFFF" BorderBrush="#E6FFFFFF" BorderThickness="1" CornerRadius="10" Padding="12,7" VerticalAlignment="Center">
-              <StackPanel Orientation="Horizontal"><ContentControl Width="15" Height="15" ContentTemplate="{StaticResource ClockIcon}" /><TextBlock Text="刚刚更新" Style="{StaticResource Meta}" FontSize="11" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel>
-            </Border>
+            <ContentControl DockPanel.Dock="Right" VerticalAlignment="Center" ContentTemplate="{StaticResource UpdatedPill}"/>
             <StackPanel>
               <TextBlock Text="系统盘清理" Style="{StaticResource PageTitle}"/>
               <TextBlock  Text="只扫描可识别的内容。让每一次清理都有据可依。" Style="{StaticResource Meta}" Margin="0,6,8,0"/>
             </StackPanel>
           </DockPanel>
           <Border Grid.Row="1" Style="{StaticResource GlassCard}" Height="94" Margin="0,0,0,18">
-            <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="180"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="230"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
               <StackPanel VerticalAlignment="Center"><TextBlock x:Name="SystemTitle" Text="系统盘" Style="{StaticResource CardTitle}"/><TextBlock x:Name="SystemFree" Text="正在读取容量…" Style="{StaticResource Meta}" Margin="0,6,0,0"/></StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock x:Name="SystemSize" Text="—" FontSize="31" FontFamily="Consolas" Foreground="{StaticResource Accent}"/>
+                <TextBlock x:Name="SystemSize" Text="—" FontSize="31" FontFamily="{StaticResource MetricFont}" Foreground="{StaticResource Accent}"/>
                 <TextBlock Text="可释放" Style="{StaticResource Meta}" VerticalAlignment="Bottom" Margin="5,0,0,5"/>
               </StackPanel>
               <Button Grid.Column="2" x:Name="ScanSystemButton" Content="重新扫描" Style="{StaticResource SecondaryButton}" VerticalAlignment="Center"/>
             </Grid>
           </Border>
           <Grid Grid.Row="2" Margin="0,0,0,18">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="270"/></Grid.ColumnDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="288"/></Grid.ColumnDefinitions>
             <Border Style="{StaticResource GlassCard}" Padding="16">
               <DockPanel>
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,7">
@@ -542,13 +589,13 @@ $xaml = @'
                 </DockPanel>
                 <DataGrid x:Name="SystemGrid">
             <DataGrid.Columns>
-              <DataGridTemplateColumn Header="选择" Width="44"><DataGridTemplateColumn.CellTemplate><DataTemplate>
+              <DataGridTemplateColumn Width="43"><DataGridTemplateColumn.CellTemplate><DataTemplate>
                 <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.Name="{Binding Category}"
                           IsEnabled="{Binding CanClean}" IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
               </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-              <DataGridTextColumn Header="清理项目" Binding="{Binding Category}" Width="*" MinWidth="115" IsReadOnly="True" ElementStyle="{StaticResource GridText}"/>
-              <DataGridTemplateColumn Header="清理等级" Width="106" CellTemplate="{StaticResource RiskTemplate}"/>
-              <DataGridTextColumn Header="可释放" Binding="{Binding SizeText}" Width="86" IsReadOnly="True" ElementStyle="{StaticResource GridText}"/>
+              <DataGridTextColumn Header="项目名称" Binding="{Binding Category}" Width="*" MinWidth="115" IsReadOnly="True" ElementStyle="{StaticResource GridText}"/>
+              <DataGridTemplateColumn Header="清理等级" Width="98" CellTemplate="{StaticResource RiskListTemplate}"/>
+              <DataGridTextColumn Header="可释放" Binding="{Binding SizeText}" Width="92" IsReadOnly="True" ElementStyle="{StaticResource GridText}"/>
             </DataGrid.Columns>
             </DataGrid>
               </DockPanel>
@@ -556,20 +603,22 @@ $xaml = @'
             <Border Grid.Column="2" Style="{StaticResource GlassCard}">
               <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>
-                  <TextBlock Text="项目详情" Style="{StaticResource Meta}"/>
-                  <TextBlock Text="{Binding SelectedItem.Category, ElementName=SystemGrid, TargetNullValue='请选择清理项目', FallbackValue='请选择清理项目'}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,12,0,9"/>
+                  <TextBlock Text="项目预览" Style="{StaticResource Meta}"/>
+                  <TextBlock Text="{Binding SelectedItem.Category, ElementName=SystemGrid, TargetNullValue='请选择清理项目', FallbackValue='请选择清理项目'}" FontSize="20" FontWeight="Medium" Foreground="{StaticResource Ink}" TextWrapping="Wrap" Margin="0,12,0,9"/>
                   <ContentControl Content="{Binding SelectedItem, ElementName=SystemGrid}" ContentTemplate="{StaticResource RiskTemplate}">
                     <ContentControl.Style><Style TargetType="ContentControl"><Style.Triggers><Trigger Property="HasContent" Value="False"><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></ContentControl.Style>
                   </ContentControl>
-                  <TextBlock Text="匹配路径" Style="{StaticResource Meta}" Margin="0,14,0,5"/>
+                  <TextBlock Text="匹配位置" Style="{StaticResource Meta}" Margin="0,14,0,5"/>
                   <TextBlock Text="{Binding SelectedItem.Path, ElementName=SystemGrid, TargetNullValue='选择项目后显示位置', FallbackValue='选择项目后显示位置'}" TextWrapping="Wrap" FontSize="12"/>
                   <TextBlock Text="{Binding SelectedItem.Note, ElementName=SystemGrid, TargetNullValue='安全清理项会默认勾选，受保护项目不可勾选。', FallbackValue='安全清理项会默认勾选，受保护项目不可勾选。'}" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,12,0,12"/>
-                  <Button x:Name="PreviewSystemButton" Content="查看文件预览  ↗" IsEnabled="False" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0"/>
+                  <TextBlock Text="{Binding SelectedItem.FileCount, ElementName=SystemGrid, StringFormat='匹配文件 · {0}', TargetNullValue='无文件样本'}" Style="{StaticResource Meta}" Margin="0,0,0,4"/>
+                  <ItemsControl ItemsSource="{Binding SelectedItem.SampleNames, ElementName=SystemGrid}" ItemTemplate="{StaticResource PreviewSampleName}" Margin="0,0,0,6"/>
+                  <Button x:Name="PreviewSystemButton" Content="查看文件样本  ↗" IsEnabled="False" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="-7,0,0,0"/>
                 </StackPanel>
               </ScrollViewer>
             </Border>
           </Grid>
-          <Border Grid.Row="3" Style="{StaticResource GlassCard}" Padding="20,11">
+          <Border Grid.Row="3" Style="{StaticResource GlassCard}" Padding="20,11" MinHeight="64">
             <DockPanel>
               <Button DockPanel.Dock="Right" x:Name="CleanSystemButton" Content="预览并清理  →"/>
               <TextBlock x:Name="SystemSelection" Foreground="{StaticResource Accent}" VerticalAlignment="Center" FontSize="15" TextTrimming="CharacterEllipsis"
@@ -579,51 +628,33 @@ $xaml = @'
         </Grid>
       </TabItem>
       <TabItem x:Name="OtherTab" Header="其他磁盘" Style="{StaticResource NavigationItem}">
-        <TabItem.HeaderTemplate><DataTemplate><StackPanel Orientation="Horizontal"><ContentControl Width="19" Height="19" ContentTemplate="{StaticResource FolderIcon}" /><TextBlock Text="{Binding}" Margin="11,0,0,0" VerticalAlignment="Center"/></StackPanel></DataTemplate></TabItem.HeaderTemplate>
+        <TabItem.HeaderTemplate><DataTemplate><StackPanel Orientation="Horizontal"><ContentControl Width="19" Height="19" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" ContentTemplate="{StaticResource FolderIcon}" /><TextBlock Text="{Binding}" Margin="11,0,0,0" VerticalAlignment="Center"/></StackPanel></DataTemplate></TabItem.HeaderTemplate>
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <DockPanel Margin="0,0,0,22">
-            <Border DockPanel.Dock="Right" Background="#8CFFFFFF" BorderBrush="#E6FFFFFF" BorderThickness="1" CornerRadius="10" Padding="12,7" VerticalAlignment="Center">
-              <StackPanel Orientation="Horizontal"><ContentControl Width="15" Height="15" ContentTemplate="{StaticResource ClockIcon}" /><TextBlock Text="刚刚更新" Style="{StaticResource Meta}" FontSize="11" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel>
-            </Border>
+            <ContentControl DockPanel.Dock="Right" VerticalAlignment="Center" ContentTemplate="{StaticResource UpdatedPill}"/>
             <StackPanel>
               <TextBlock Text="其他磁盘清理" Style="{StaticResource PageTitle}"/>
               <TextBlock  Text="先选择磁盘，再检查可以清理的位置。" Style="{StaticResource Meta}" Margin="0,6,8,0"/>
             </StackPanel>
           </DockPanel>
           <Border Grid.Row="1" Style="{StaticResource GlassCard}" Height="94" Margin="0,0,0,18">
-            <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="180"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <ListBox x:Name="DriveCombo" Background="Transparent" BorderThickness="0" SelectedValuePath="Root"
-                   ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled" MaxHeight="56" VerticalAlignment="Center">
-            <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
-            <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
-              <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
-                <Border x:Name="Card" BorderBrush="Transparent" BorderThickness="2" Background="White" CornerRadius="10" Padding="10,5" Margin="0,0,5,0">
-                  <ContentPresenter/>
-                </Border>
-                <ControlTemplate.Triggers>
-                  <Trigger Property="IsSelected" Value="True"><Setter TargetName="Card" Property="BorderBrush" Value="#718DE0"/><Setter TargetName="Card" Property="Background" Value="#E4EEFC"/></Trigger>
-                  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Card" Property="Background" Value="#EFF5FC"/></Trigger>
-                  <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Card" Property="BorderBrush" Value="#5578CC"/></Trigger>
-                </ControlTemplate.Triggers>
-              </ControlTemplate></Setter.Value></Setter>
-            </Style></ListBox.ItemContainerStyle>
-            <ListBox.ItemTemplate><DataTemplate>
-              <StackPanel MaxWidth="156">
-                <TextBlock Text="{Binding Display}" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis"/>
-                <TextBlock Text="{Binding FreeLabel}" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,1,0,5"/>
+            <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="230"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left">
+                <ComboBox x:Name="DriveCombo" Height="29" MinWidth="134" MaxWidth="205" DisplayMemberPath="Display"
+                          SelectedValuePath="Root" AutomationProperties.Name="选择其他磁盘" Background="Transparent" BorderBrush="Transparent"
+                          FontSize="14" FontWeight="Medium"/>
+                <TextBlock Text="仅检查回收站与磁盘根目录 Temp / Tmp" Style="{StaticResource Meta}" Margin="10,1,0,0"/>
               </StackPanel>
-            </DataTemplate></ListBox.ItemTemplate>
-          </ListBox>
               <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock x:Name="OtherSize" Text="—" FontSize="31" FontFamily="Consolas" Foreground="{StaticResource Accent}"/>
+                <TextBlock x:Name="OtherSize" Text="—" FontSize="31" FontFamily="{StaticResource MetricFont}" Foreground="{StaticResource Accent}"/>
                 <TextBlock Text="可释放" Style="{StaticResource Meta}" VerticalAlignment="Bottom" Margin="5,0,0,5"/>
               </StackPanel>
               <Button Grid.Column="2" x:Name="ScanOtherButton" Content="重新扫描" Style="{StaticResource SecondaryButton}" VerticalAlignment="Center"/>
             </Grid>
           </Border>
           <Grid Grid.Row="2" Margin="0,0,0,18">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="270"/></Grid.ColumnDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="288"/></Grid.ColumnDefinitions>
             <Border Style="{StaticResource GlassCard}" Padding="16">
               <DockPanel>
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,7">
@@ -632,13 +663,13 @@ $xaml = @'
                 </DockPanel>
                 <DataGrid x:Name="OtherGrid">
             <DataGrid.Columns>
-              <DataGridTemplateColumn Header="选择" Width="44"><DataGridTemplateColumn.CellTemplate><DataTemplate>
+              <DataGridTemplateColumn Width="43"><DataGridTemplateColumn.CellTemplate><DataTemplate>
                 <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.Name="{Binding Category}"
                           IsEnabled="{Binding CanClean}" IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
               </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-              <DataGridTextColumn Header="清理项目" Binding="{Binding Category}" Width="*" MinWidth="115" IsReadOnly="True" ElementStyle="{StaticResource GridText}"/>
-              <DataGridTemplateColumn Header="清理等级" Width="106" CellTemplate="{StaticResource RiskTemplate}"/>
-              <DataGridTextColumn Header="可释放" Binding="{Binding SizeText}" Width="86" IsReadOnly="True" ElementStyle="{StaticResource GridText}"/>
+              <DataGridTextColumn Header="项目名称" Binding="{Binding Category}" Width="*" MinWidth="115" IsReadOnly="True" ElementStyle="{StaticResource GridText}"/>
+              <DataGridTemplateColumn Header="清理等级" Width="98" CellTemplate="{StaticResource RiskListTemplate}"/>
+              <DataGridTextColumn Header="可释放" Binding="{Binding SizeText}" Width="92" IsReadOnly="True" ElementStyle="{StaticResource GridText}"/>
             </DataGrid.Columns>
             </DataGrid>
               </DockPanel>
@@ -646,20 +677,22 @@ $xaml = @'
             <Border Grid.Column="2" Style="{StaticResource GlassCard}">
               <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>
-                  <TextBlock Text="项目详情" Style="{StaticResource Meta}"/>
-                  <TextBlock Text="{Binding SelectedItem.Category, ElementName=OtherGrid, TargetNullValue='请选择清理项目', FallbackValue='请选择清理项目'}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,12,0,9"/>
+                  <TextBlock Text="项目预览" Style="{StaticResource Meta}"/>
+                  <TextBlock Text="{Binding SelectedItem.Category, ElementName=OtherGrid, TargetNullValue='请选择清理项目', FallbackValue='请选择清理项目'}" FontSize="20" FontWeight="Medium" Foreground="{StaticResource Ink}" TextWrapping="Wrap" Margin="0,12,0,9"/>
                   <ContentControl Content="{Binding SelectedItem, ElementName=OtherGrid}" ContentTemplate="{StaticResource RiskTemplate}">
                     <ContentControl.Style><Style TargetType="ContentControl"><Style.Triggers><Trigger Property="HasContent" Value="False"><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></ContentControl.Style>
                   </ContentControl>
-                  <TextBlock Text="匹配路径" Style="{StaticResource Meta}" Margin="0,14,0,5"/>
+                  <TextBlock Text="匹配位置" Style="{StaticResource Meta}" Margin="0,14,0,5"/>
                   <TextBlock Text="{Binding SelectedItem.Path, ElementName=OtherGrid, TargetNullValue='选择项目后显示位置', FallbackValue='选择项目后显示位置'}" TextWrapping="Wrap" FontSize="12"/>
                   <TextBlock Text="{Binding SelectedItem.Note, ElementName=OtherGrid, TargetNullValue='安全清理项会默认勾选，受保护项目不可勾选。', FallbackValue='安全清理项会默认勾选，受保护项目不可勾选。'}" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,12,0,12"/>
-                  <Button x:Name="PreviewOtherButton" Content="查看文件预览  ↗" IsEnabled="False" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0"/>
+                  <TextBlock Text="{Binding SelectedItem.FileCount, ElementName=OtherGrid, StringFormat='匹配文件 · {0}', TargetNullValue='无文件样本'}" Style="{StaticResource Meta}" Margin="0,0,0,4"/>
+                  <ItemsControl ItemsSource="{Binding SelectedItem.SampleNames, ElementName=OtherGrid}" ItemTemplate="{StaticResource PreviewSampleName}" Margin="0,0,0,6"/>
+                  <Button x:Name="PreviewOtherButton" Content="查看文件样本  ↗" IsEnabled="False" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="-7,0,0,0"/>
                 </StackPanel>
               </ScrollViewer>
             </Border>
           </Grid>
-          <Border Grid.Row="3" Style="{StaticResource GlassCard}" Padding="20,11">
+          <Border Grid.Row="3" Style="{StaticResource GlassCard}" Padding="20,11" MinHeight="64">
             <DockPanel>
               <Button DockPanel.Dock="Right" x:Name="CleanOtherButton" Content="预览并清理  →"/>
               <TextBlock x:Name="OtherSelection" Foreground="{StaticResource Accent}" VerticalAlignment="Center" FontSize="15" TextTrimming="CharacterEllipsis"
@@ -669,13 +702,11 @@ $xaml = @'
         </Grid>
       </TabItem>
       <TabItem x:Name="AppsTab" Header="软件管理" Style="{StaticResource NavigationItem}">
-        <TabItem.HeaderTemplate><DataTemplate><StackPanel Orientation="Horizontal"><ContentControl Width="19" Height="19" ContentTemplate="{StaticResource AppsIcon}" /><TextBlock Text="{Binding}" Margin="11,0,0,0" VerticalAlignment="Center"/></StackPanel></DataTemplate></TabItem.HeaderTemplate>
+        <TabItem.HeaderTemplate><DataTemplate><StackPanel Orientation="Horizontal"><ContentControl Width="19" Height="19" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" ContentTemplate="{StaticResource AppsIcon}" /><TextBlock Text="{Binding}" Margin="11,0,0,0" VerticalAlignment="Center"/></StackPanel></DataTemplate></TabItem.HeaderTemplate>
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
           <DockPanel Margin="0,0,0,22">
-            <Border DockPanel.Dock="Right" Background="#8CFFFFFF" BorderBrush="#E6FFFFFF" BorderThickness="1" CornerRadius="10" Padding="12,7" VerticalAlignment="Center">
-              <StackPanel Orientation="Horizontal"><ContentControl Width="15" Height="15" ContentTemplate="{StaticResource ClockIcon}" /><TextBlock Text="刚刚更新" Style="{StaticResource Meta}" FontSize="11" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel>
-            </Border>
+            <ContentControl DockPanel.Dock="Right" VerticalAlignment="Center" ContentTemplate="{StaticResource UpdatedPill}"/>
             <StackPanel>
               <TextBlock Text="软件管理" Style="{StaticResource PageTitle}"/>
               <TextBlock  Text="查看已安装软件，通过官方卸载程序安全移除。" Style="{StaticResource Meta}" Margin="0,6,8,0"/>
@@ -711,7 +742,7 @@ $xaml = @'
                         <DataGridTemplateColumn.CellTemplate><DataTemplate>
                           <DockPanel>
                             <Border DockPanel.Dock="Left" Width="39" Height="39" CornerRadius="10" Background="#DFEBFA" Padding="8" Margin="0,0,12,0" VerticalAlignment="Center">
-                              <ContentControl Width="22" Height="22" ContentTemplate="{StaticResource AppsIcon}" />
+                              <ContentControl Width="22" Height="22" Foreground="#5579E8" ContentTemplate="{StaticResource AppsIcon}" />
                             </Border>
                             <StackPanel VerticalAlignment="Center">
                               <TextBlock Text="{Binding Name}" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
@@ -732,13 +763,17 @@ $xaml = @'
               <DockPanel>
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
                   <TextBlock x:Name="AppActionHint" Style="{StaticResource Meta}" TextTrimming="None" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                  <Button x:Name="LeftoversButton" Content="扫描卸载残留" Style="{StaticResource SecondaryButton}" Margin="0,0,0,6"/>
+                  <Button x:Name="LeftoversButton" Content="检查卸载残留  →" Margin="0,0,0,6" HorizontalAlignment="Left">
+                    <Button.Style><Style TargetType="Button" BasedOn="{StaticResource LinkButton}">
+                      <Style.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
+                    </Style></Button.Style>
+                  </Button>
                   <Button x:Name="UninstallButton" Content="卸载所选软件  →" IsEnabled="False" Margin="0"/>
                 </StackPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                   <StackPanel x:Name="AppDetail">
-                    <Border Width="51" Height="51" Background="#DFEBFA" CornerRadius="13" HorizontalAlignment="Left" Margin="0,0,0,12"><ContentControl Width="28" Height="28" ContentTemplate="{StaticResource AppsIcon}" /></Border>
-                    <TextBlock Text="{Binding SelectedItem.Name, ElementName=AppsGrid, TargetNullValue='请选择软件', FallbackValue='请选择软件'}" FontSize="21" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <Border Width="51" Height="51" Background="#DFEBFA" CornerRadius="13" HorizontalAlignment="Left" Margin="0,0,0,12"><ContentControl Width="28" Height="28" Foreground="#5579E8" ContentTemplate="{StaticResource AppsIcon}" /></Border>
+                    <TextBlock Text="{Binding SelectedItem.Name, ElementName=AppsGrid, TargetNullValue='请选择软件', FallbackValue='请选择软件'}" FontSize="21" FontWeight="Medium" Foreground="{StaticResource Ink}" TextWrapping="Wrap"/>
                     <TextBlock Text="{Binding SelectedItem.Publisher, ElementName=AppsGrid, TargetNullValue='—', FallbackValue='—'}" Style="{StaticResource Meta}" Margin="0,6,0,16"/>
                     <DockPanel Margin="0,0,0,10"><TextBlock DockPanel.Dock="Right" Text="{Binding SelectedItem.Version, ElementName=AppsGrid, TargetNullValue='—', FallbackValue='—'}" Style="{StaticResource Meta}"/><TextBlock Text="版本" Style="{StaticResource Meta}"/></DockPanel>
                     <DockPanel Margin="0,0,0,10"><TextBlock DockPanel.Dock="Right" Text="{Binding SelectedItem.SizeText, ElementName=AppsGrid, TargetNullValue='—', FallbackValue='—'}" Style="{StaticResource Meta}"/><TextBlock Text="占用空间" Style="{StaticResource Meta}"/></DockPanel>
@@ -754,27 +789,27 @@ $xaml = @'
         </Grid>
       </TabItem>
       <TabItem x:Name="UsageTab" Header="空间分析" Style="{StaticResource NavigationItem}">
-        <TabItem.HeaderTemplate><DataTemplate><StackPanel Orientation="Horizontal"><ContentControl Width="19" Height="19" ContentTemplate="{StaticResource ChartIcon}" /><TextBlock Text="{Binding}" Margin="11,0,0,0" VerticalAlignment="Center"/></StackPanel></DataTemplate></TabItem.HeaderTemplate>
+        <TabItem.HeaderTemplate><DataTemplate><StackPanel Orientation="Horizontal"><ContentControl Width="19" Height="19" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" ContentTemplate="{StaticResource ChartIcon}" /><TextBlock Text="{Binding}" Margin="11,0,0,0" VerticalAlignment="Center"/></StackPanel></DataTemplate></TabItem.HeaderTemplate>
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <DockPanel Margin="0,0,0,22">
-            <Border DockPanel.Dock="Right" Background="#8CFFFFFF" BorderBrush="#E6FFFFFF" BorderThickness="1" CornerRadius="10" Padding="12,7" VerticalAlignment="Center">
-              <StackPanel Orientation="Horizontal"><ContentControl Width="15" Height="15" ContentTemplate="{StaticResource ClockIcon}" /><TextBlock Text="刚刚更新" Style="{StaticResource Meta}" FontSize="11" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel>
-            </Border>
+            <ContentControl DockPanel.Dock="Right" VerticalAlignment="Center" ContentTemplate="{StaticResource UpdatedPill}"/>
             <StackPanel>
               <TextBlock Text="空间分析" Style="{StaticResource PageTitle}"/>
               <TextBlock  Text="从全局看空间，找到真正占用磁盘的内容。" Style="{StaticResource Meta}" Margin="0,6,8,0"/>
             </StackPanel>
           </DockPanel>
-          <Grid Grid.Row="1" Margin="0,0,0,16"><Grid.ColumnDefinitions><ColumnDefinition Width="125"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <Grid Grid.Row="1" Margin="0,0,0,16"><Grid.ColumnDefinitions><ColumnDefinition Width="108"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <ComboBox x:Name="UsageDrive" Height="40" Margin="0,0,8,0" DisplayMemberPath="Display" SelectedValuePath="Root" AutomationProperties.Name="要分析的磁盘"/>
             <Border Grid.Column="1" Style="{StaticResource SearchShell}" Height="42">
-              <TextBox x:Name="UsagePath" IsReadOnly="True" BorderThickness="0" Background="Transparent" Foreground="{StaticResource Ink}" VerticalContentAlignment="Center"
-                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="当前分析路径"/>
+              <DockPanel>
+                <Button DockPanel.Dock="Left" x:Name="UsageRootButton" Content="此电脑  /" IsEnabled="False" Style="{StaticResource LinkButton}" AutomationProperties.Name="返回盘根目录" Margin="-4,0,6,0"/>
+                <TextBox x:Name="UsagePath" IsReadOnly="True" BorderThickness="0" Background="Transparent" Foreground="{StaticResource Ink}" VerticalContentAlignment="Center"
+                         ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="当前分析路径"/>
+              </DockPanel>
             </Border>
-            <Button Grid.Column="2" x:Name="UsageRootButton" Content="盘根目录" IsEnabled="False" Style="{StaticResource SecondaryButton}"/>
-            <Button Grid.Column="3" x:Name="UsageUpButton" Content="↑ 上一级" IsEnabled="False" Style="{StaticResource SecondaryButton}"/>
-            <Button Grid.Column="4" x:Name="UsageScanButton" Content="重新分析" Style="{StaticResource SecondaryButton}"/>
+            <Button Grid.Column="2" x:Name="UsageUpButton" Content="↑ 上一级" IsEnabled="False" Style="{StaticResource SecondaryButton}"/>
+            <Button Grid.Column="3" x:Name="UsageScanButton" Content="重新分析" Style="{StaticResource SecondaryButton}"/>
           </Grid>
           <DockPanel Grid.Row="2" Margin="0,0,0,16">
             <Border DockPanel.Dock="Left" Width="334" Height="40" Background="#8CD9E4F1" CornerRadius="12" Padding="4">
@@ -788,17 +823,32 @@ $xaml = @'
             </Border>
             <TextBlock x:Name="UsageSummary" Text="选择磁盘，查看文件和文件夹占用。" Style="{StaticResource Meta}" Margin="10,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center"/>
           </DockPanel>
-          <Grid Grid.Row="3"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="260"/></Grid.ColumnDefinitions>
+          <Grid Grid.Row="3"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="272"/></Grid.ColumnDefinitions>
             <Border Style="{StaticResource GlassCard}">
               <DockPanel>
-                <TextBlock DockPanel.Dock="Top" x:Name="UsageViewTitle" Text="空间地图" Style="{StaticResource CardTitle}" Margin="0,0,0,12"/>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                  <Button DockPanel.Dock="Right" x:Name="UsageFilterToggle" Content="筛选" Style="{StaticResource LinkButton}" ToolTip="筛选分析结果 (Ctrl+F)"/>
+                  <TextBlock x:Name="UsageViewTitle" Text="空间地图" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
+                </DockPanel>
                 <TextBlock DockPanel.Dock="Bottom" x:Name="UsageVisible" Text="按文件逻辑大小统计" Style="{StaticResource Meta}" Margin="0,8,0,0"/>
                 <Grid>
                   <DataGrid x:Name="UsageGrid" IsReadOnly="True">
               <DataGrid.Columns>
-                <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="*" MinWidth="100" ElementStyle="{StaticResource GridText}"/>
+                <DataGridTemplateColumn Header="名称" Width="*" MinWidth="100" SortMemberPath="Name">
+                  <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                    <DockPanel VerticalAlignment="Center">
+                      <ContentControl DockPanel.Dock="Left" Width="16" Height="16" Margin="0,0,9,0" Foreground="{StaticResource Glyph}">
+                        <ContentControl.Style><Style TargetType="ContentControl">
+                          <Setter Property="ContentTemplate" Value="{StaticResource FileIcon}"/>
+                          <Style.Triggers><DataTrigger Binding="{Binding IsDirectory}" Value="True"><Setter Property="ContentTemplate" Value="{StaticResource FolderIcon}"/></DataTrigger></Style.Triggers>
+                        </Style></ContentControl.Style>
+                      </ContentControl>
+                      <TextBlock Text="{Binding Name}" Style="{StaticResource GridText}" ToolTip="{Binding Path}"/>
+                    </DockPanel>
+                  </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
                 <DataGridTextColumn Header="大小" Binding="{Binding SizeText}" SortMemberPath="Bytes" Width="82" ElementStyle="{StaticResource GridText}"/>
-                <DataGridTemplateColumn Header="占已统计空间" Width="102" SortMemberPath="Share">
+                <DataGridTemplateColumn Header="占比" Width="135" SortMemberPath="Share">
                   <DataGridTemplateColumn.CellTemplate><DataTemplate>
                     <Grid VerticalAlignment="Center">
                       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="55"/></Grid.ColumnDefinitions>
@@ -822,18 +872,18 @@ $xaml = @'
             <Border Grid.Column="2" Style="{StaticResource GlassCard}">
               <DockPanel>
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                  <Button x:Name="UsageEnterButton" Content="进入文件夹  →" IsEnabled="False" Style="{StaticResource SecondaryButton}" Margin="0,0,0,4"/>
-                  <Button x:Name="UsageExplorerButton" Content="在资源管理器中定位" IsEnabled="False" Style="{StaticResource SecondaryButton}" Margin="0"/>
+                  <Button x:Name="UsageEnterButton" Content="进入所选目录  →" IsEnabled="False" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,0,0,4"/>
+                  <Button x:Name="UsageExplorerButton" Content="打开所在位置  ↗" IsEnabled="False" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="-7,0,0,0"/>
                 </StackPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                   <StackPanel>
                     <TextBlock Text="所选项目" Style="{StaticResource Meta}"/>
-                    <TextBlock Text="{Binding SelectedItem.Name, ElementName=UsageGrid, TargetNullValue='请选择项目', FallbackValue='请选择项目'}" TextWrapping="Wrap" FontSize="19" FontWeight="SemiBold" Margin="0,10,0,8"/>
-                    <TextBlock Text="{Binding SelectedItem.SizeText, ElementName=UsageGrid}" FontSize="28" FontFamily="Consolas" Foreground="{StaticResource Accent}"/>
+                    <TextBlock Text="{Binding SelectedItem.Name, ElementName=UsageGrid, TargetNullValue='请选择项目', FallbackValue='请选择项目'}" TextWrapping="Wrap" FontSize="20" FontWeight="Medium" Foreground="{StaticResource Ink}" Margin="0,10,0,8"/>
+                    <TextBlock Text="{Binding SelectedItem.SizeText, ElementName=UsageGrid}" FontSize="28" FontFamily="{StaticResource MetricFont}" Foreground="{StaticResource Accent}"/>
                     <TextBlock Text="{Binding SelectedItem.Path, ElementName=UsageGrid}" TextWrapping="Wrap" Style="{StaticResource Meta}" TextTrimming="None" Margin="0,8"/>
                     <TextBlock Text="{Binding SelectedItem.ShareText, ElementName=UsageGrid, StringFormat='占已统计空间 {0}'}" Style="{StaticResource Meta}" Margin="0,0,0,6"/>
                     <TextBlock Text="{Binding SelectedItem.ScanNote, ElementName=UsageGrid}" TextWrapping="Wrap" Style="{StaticResource Meta}" TextTrimming="None" Margin="0,0,0,10"/>
-                    <StackPanel Margin="0,8,0,0">
+                    <StackPanel x:Name="UsageSearchPanel" Margin="0,8,0,0" Visibility="Collapsed">
               <Border Width="181" Height="36" HorizontalAlignment="Left" Style="{StaticResource SearchShell}">
                 <Grid>
                   <TextBox x:Name="UsageFilter" BorderThickness="0" Background="Transparent" Foreground="{StaticResource Ink}"
@@ -857,14 +907,14 @@ $xaml = @'
           <Border Grid.Row="4" x:Name="UsageProgressPanel" Style="{StaticResource GlassCard}" Padding="20,9" Margin="0,12,0,0" Visibility="Collapsed">
             <DockPanel>
               <Button DockPanel.Dock="Right" x:Name="UsageCancelButton" Content="取消分析" Style="{StaticResource CompactButton}"/>
-              <ProgressBar DockPanel.Dock="Right" x:Name="UsageProgressMeter" Width="150" Height="5" Margin="12,0" Background="#DCE6F3" Foreground="#7187EE" BorderThickness="0"/>
+              <ProgressBar DockPanel.Dock="Right" x:Name="UsageProgressMeter" Width="208" Height="5" Margin="12,0" Background="#DCE6F3" Foreground="#7187EE" BorderThickness="0"/>
               <TextBlock x:Name="UsageProgressPath" VerticalAlignment="Center" Style="{StaticResource Meta}"/>
             </DockPanel>
           </Border>
         </Grid>
       </TabItem>
       <TabItem x:Name="HistoryTab" Header="清理记录" Style="{StaticResource NavigationItem}">
-        <TabItem.HeaderTemplate><DataTemplate><StackPanel Orientation="Horizontal"><ContentControl Width="19" Height="19" ContentTemplate="{StaticResource ClockIcon}" /><TextBlock Text="{Binding}" Margin="11,0,0,0" VerticalAlignment="Center"/></StackPanel></DataTemplate></TabItem.HeaderTemplate>
+        <TabItem.HeaderTemplate><DataTemplate><StackPanel Orientation="Horizontal"><ContentControl Width="19" Height="19" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" ContentTemplate="{StaticResource ClockIcon}" /><TextBlock Text="{Binding}" Margin="11,0,0,0" VerticalAlignment="Center"/></StackPanel></DataTemplate></TabItem.HeaderTemplate>
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
           <DockPanel Margin="0,0,0,22">
@@ -878,13 +928,13 @@ $xaml = @'
           </DockPanel>
           <Grid Grid.Row="1" Margin="0,0,0,18"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <Border Grid.Column="0" Style="{StaticResource GlassCard}" Height="98" Padding="22,16">
-              <StackPanel><TextBlock Text="累计释放空间" Style="{StaticResource Meta}"/><TextBlock x:Name="HistoryTotal" Text="—" FontSize="27" FontFamily="Consolas" Foreground="{StaticResource Accent}" Margin="0,6,0,0"/></StackPanel>
+              <StackPanel><TextBlock Text="累计释放空间" Style="{StaticResource Meta}"/><TextBlock x:Name="HistoryTotal" Text="—" FontSize="27" FontFamily="{StaticResource MetricFont}" Foreground="{StaticResource Accent}" Margin="0,6,0,0"/></StackPanel>
             </Border>
             <Border Grid.Column="2" Style="{StaticResource GlassCard}" Height="98" Padding="22,16">
-              <StackPanel><TextBlock Text="记录操作" Style="{StaticResource Meta}"/><TextBlock x:Name="HistoryCountMetric" Text="—" FontSize="27" FontFamily="Consolas" Foreground="{StaticResource Accent}" Margin="0,6,0,0"/></StackPanel>
+              <StackPanel><TextBlock Text="记录操作" Style="{StaticResource Meta}"/><TextBlock x:Name="HistoryCountMetric" Text="—" FontSize="27" FontFamily="{StaticResource MetricFont}" Foreground="{StaticResource Accent}" Margin="0,6,0,0"/></StackPanel>
             </Border>
             <Border Grid.Column="4" Style="{StaticResource GlassCard}" Height="98" Padding="22,16">
-              <StackPanel><TextBlock Text="最近一次清理" Style="{StaticResource Meta}"/><TextBlock x:Name="HistoryLatest" Text="—" FontSize="27" FontFamily="Consolas" Foreground="{StaticResource Accent}" Margin="0,6,0,0"/></StackPanel>
+              <StackPanel><TextBlock Text="最近一次清理" Style="{StaticResource Meta}"/><TextBlock x:Name="HistoryLatest" Text="—" FontSize="27" FontFamily="{StaticResource MetricFont}" Foreground="{StaticResource Accent}" Margin="0,6,0,0"/></StackPanel>
             </Border>
           </Grid>
           <DockPanel Grid.Row="2" Margin="0,0,0,18">
@@ -948,22 +998,28 @@ $xaml = @'
         </Grid>
       </TabItem>
     </TabControl>
-    <Border Grid.Row="1" Margin="200,0,0,0" x:Name="FlowSurface" Visibility="Collapsed" Background="{StaticResource ShellWash}" Padding="32,28,32,24">
+    <Border Grid.Row="1" Margin="200,0,0,0" x:Name="FlowSurface" Visibility="Collapsed" Background="Transparent" Padding="32,28,32,24">
       <Grid>
         <Grid x:Name="CleanupResultPage" Visibility="Collapsed">
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
-          <StackPanel Margin="0,0,0,22"><TextBlock Text="清理完成" Style="{StaticResource PageTitle}"/><TextBlock Text="释放的不只是空间，也是下一次整理的开始。" Style="{StaticResource Meta}" Margin="0,6,0,0"/></StackPanel>
+          <DockPanel Margin="0,0,0,22">
+            <ContentControl DockPanel.Dock="Right" VerticalAlignment="Center" ContentTemplate="{StaticResource UpdatedPill}"/>
+            <StackPanel>
+              <TextBlock Text="清理完成" Style="{StaticResource PageTitle}"/>
+              <TextBlock Text="释放的不只是空间，也是下一次整理的开始。" Style="{StaticResource Meta}" Margin="0,6,0,0"/>
+            </StackPanel>
+          </DockPanel>
           <Border Grid.Row="1" Style="{StaticResource GlassCard}" Background="{StaticResource FeatureWash}" Height="290" Margin="0,0,0,18">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
               <Border Width="60" Height="60" CornerRadius="30" BorderBrush="{StaticResource PrimaryWash}" BorderThickness="1.5" HorizontalAlignment="Center">
                 <Path Data="M18,30 L27,39 L43,20" Stroke="{StaticResource Accent}" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
               </Border>
-              <TextBlock x:Name="CleanupResultTitle" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,12,0,8"/>
-              <TextBlock x:Name="CleanupResultAmount" FontSize="44" FontFamily="Consolas" Foreground="{StaticResource Accent}" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="CleanupResultTitle" FontSize="24" FontWeight="Medium" Foreground="{StaticResource Ink}" HorizontalAlignment="Center" Margin="0,12,0,8"/>
+              <TextBlock x:Name="CleanupResultAmount" FontSize="44" FontFamily="{StaticResource MetricFont}" Foreground="{StaticResource Accent}" HorizontalAlignment="Center"/>
               <TextBlock x:Name="CleanupResultSummary" Style="{StaticResource Meta}" HorizontalAlignment="Center" Margin="0,8,0,12"/>
               <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                <Button x:Name="CleanupResultBack" Content="返回存储概览"/>
-                <Button x:Name="CleanupResultHistory" Content="查看清理记录" Style="{StaticResource SecondaryButton}"/>
+                <Button x:Name="CleanupResultBack" Content="返回存储概览" Margin="0"/>
+                <Button x:Name="CleanupResultHistory" Content="查看清理记录" Style="{StaticResource SecondaryButton}" Margin="12,0,0,0"/>
               </StackPanel>
             </StackPanel>
           </Border>
@@ -987,7 +1043,7 @@ $xaml = @'
             <Border Grid.Column="2" Style="{StaticResource GlassCard}">
               <StackPanel>
                 <TextBlock x:Name="CleanupResultDisk" Style="{StaticResource CardTitle}"/>
-                <TextBlock x:Name="CleanupResultFree" FontSize="29" FontFamily="Consolas" Foreground="{StaticResource Accent}" Margin="0,9,0,7"/>
+                <TextBlock x:Name="CleanupResultFree" FontSize="29" FontFamily="{StaticResource MetricFont}" Foreground="{StaticResource Accent}" Margin="0,9,0,7"/>
                 <TextBlock x:Name="CleanupResultCapacity" Style="{StaticResource Meta}"/>
                 <ProgressBar x:Name="CleanupResultTrack" Height="7" Foreground="#88A7E6" Background="#DEE7F3" BorderThickness="0" Margin="0,9,0,0"/>
               </StackPanel>
@@ -996,7 +1052,13 @@ $xaml = @'
         </Grid>
         <Grid x:Name="ResidualPage" Visibility="Collapsed">
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-          <StackPanel Margin="0,0,0,22"><TextBlock Text="软件管理" Style="{StaticResource PageTitle}"/><TextBlock Text="查看已安装软件，通过官方卸载程序安全移除。" Style="{StaticResource Meta}" Margin="0,6,0,0"/></StackPanel>
+          <DockPanel Margin="0,0,0,22">
+            <ContentControl DockPanel.Dock="Right" VerticalAlignment="Center" ContentTemplate="{StaticResource UpdatedPill}"/>
+            <StackPanel>
+              <TextBlock Text="软件管理" Style="{StaticResource PageTitle}"/>
+              <TextBlock Text="查看已安装软件，通过官方卸载程序安全移除。" Style="{StaticResource Meta}" Margin="0,6,0,0"/>
+            </StackPanel>
+          </DockPanel>
           <TextBlock Grid.Row="1" Text="软件管理  /  卸载残留" Style="{StaticResource Meta}" Margin="0,0,0,18"/>
           <Border Grid.Row="2" Style="{StaticResource GlassCard}" Height="94" Margin="0,0,0,18">
             <DockPanel>
@@ -1017,6 +1079,9 @@ $xaml = @'
                   <TextBlock Text="默认不选中，请确认目录内容后再移除。" Style="{StaticResource Meta}" Foreground="#846332" Margin="0,5,0,0"/>
                 </StackPanel>
                 <DataGrid x:Name="ResidualGrid" RowHeight="76" HeadersVisibility="None">
+                  <DataGrid.RowStyle><Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                    <Setter Property="Background" Value="#A6F2F6FD"/>
+                  </Style></DataGrid.RowStyle>
                   <DataGrid.Columns>
                     <DataGridTemplateColumn Width="42"><DataGridTemplateColumn.CellTemplate><DataTemplate>
                       <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.Name="{Binding Path}" IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
@@ -1037,9 +1102,10 @@ $xaml = @'
                 <StackPanel>
                   <TextBlock Text="清理前，再确认一下" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
                   <TextBlock Text="这些目录可能包含个人设置、扩展或用户数据。删除前请先打开检查。" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,10,0,12"/>
-                  <Button x:Name="ResidualOpen" Content="打开所选目录  ↗" Style="{StaticResource SecondaryButton}" IsEnabled="False" HorizontalAlignment="Left" Margin="0"/>
+                  <Button x:Name="ResidualOpen" Content="打开所选目录  ↗" Style="{StaticResource LinkButton}" IsEnabled="False" HorizontalAlignment="Left" Margin="-7,0,0,0"/>
                   <TextBlock Text="本次不会处理" Style="{StaticResource CardTitle}" Margin="0,18,0,8"/>
                   <TextBlock Text="· 其他软件的共享组件&#10;· 服务、计划任务与注册表&#10;· 与软件名称不匹配的目录" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap" LineHeight="22"/>
+                  <TextBlock Text="候选目录按软件名称和安装位置匹配，请打开检查。" Style="{StaticResource Meta}" Foreground="#846332" TextWrapping="Wrap" Margin="0,16,0,0"/>
                 </StackPanel>
               </ScrollViewer>
             </Border>
@@ -1058,19 +1124,21 @@ $xaml = @'
     </Border>
     <Grid Grid.Row="1" Grid.RowSpan="2" Panel.ZIndex="2" x:Name="CleanupConfirmation" Visibility="Collapsed" Background="#497287AA"
           KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle">
-      <Border Width="560" MaxHeight="515" Background="#F2F6FC" BorderBrush="White" BorderThickness="1" CornerRadius="26" Padding="30"
+      <Border Width="560" MinHeight="492" MaxHeight="515" Margin="0,0,0,100" Background="#F2F6FC" CornerRadius="26" Padding="30"
               HorizontalAlignment="Center" VerticalAlignment="Center">
         <Border.Effect><DropShadowEffect Color="#516383" BlurRadius="38" ShadowDepth="8" Opacity=".22"/></Border.Effect>
         <DockPanel>
           <StackPanel DockPanel.Dock="Top">
             <DockPanel>
-              <Button DockPanel.Dock="Right" x:Name="CleanupConfirmClose" Content="×" Style="{StaticResource LinkButton}" AutomationProperties.Name="关闭确认"/>
-              <TextBlock Text="确认本次清理" FontSize="23" FontWeight="SemiBold"/>
+              <Button DockPanel.Dock="Right" x:Name="CleanupConfirmClose" Style="{StaticResource LinkButton}" AutomationProperties.Name="关闭确认">
+                <ContentControl Width="17" Height="17" ContentTemplate="{StaticResource CloseIcon}"/>
+              </Button>
+              <TextBlock Text="确认本次清理" FontSize="23" FontWeight="Medium"/>
             </DockPanel>
             <TextBlock Text="请最后检查一次。只有下列已选内容会被处理。" Style="{StaticResource Meta}" Margin="0,14,0,17"/>
             <Border Background="#D9FFFFFF" CornerRadius="14" Padding="18,13" Margin="0,0,0,10">
               <DockPanel>
-                <TextBlock DockPanel.Dock="Right" x:Name="CleanupConfirmAmount" FontSize="31" FontFamily="Consolas" Foreground="{StaticResource Accent}"/>
+                <TextBlock DockPanel.Dock="Right" x:Name="CleanupConfirmAmount" FontSize="31" FontFamily="{StaticResource MetricFont}" Foreground="{StaticResource Accent}"/>
                 <TextBlock x:Name="CleanupConfirmCount" Style="{StaticResource Meta}" VerticalAlignment="Center"/>
               </DockPanel>
             </Border>
@@ -1359,6 +1427,8 @@ function Scan-SystemDrive([switch]$Rethrow) {
         Set-Status '正在扫描系统盘…'
         $script:SystemTargets = @(Invoke-UiWork { param($root) Get-SCCleanupTargets -DriveRoot $root } @($env:SystemDrive))
         Set-GridItems $systemGrid $script:SystemTargets
+        if ($systemGrid.Items.Count) { $systemGrid.SelectedIndex = 0 }
+        (Find-Control 'SystemFree').Text = "已完成扫描 · $($systemGrid.Items.Count) 个项目 · 受保护项目不会被清理"
         Update-CleanupSummary $systemGrid
         $null = $script:LoadedSections.Add('SystemTab')
         $total = ($script:SystemTargets | Measure-Object Bytes -Sum).Sum
@@ -1373,6 +1443,7 @@ function Scan-OtherDrive([switch]$Rethrow) {
         Set-Status "正在扫描 $($driveCombo.SelectedValue)…"
         $script:OtherTargets = @(Invoke-UiWork { param($root) Get-SCCleanupTargets -DriveRoot $root } @([string]$driveCombo.SelectedValue))
         Set-GridItems $otherGrid $script:OtherTargets
+        if ($otherGrid.Items.Count) { $otherGrid.SelectedIndex = 0 }
         Update-CleanupSummary $otherGrid
         $total = ($script:OtherTargets | Measure-Object Bytes -Sum).Sum
         if ($null -eq $total) { $total = 0 }
@@ -1385,14 +1456,25 @@ function Show-CleanupConfirmation([object[]]$Selected, [long]$Total) {
     $cancel = Find-Control 'CleanupConfirmCancel'
     $priorFocus = [Windows.Input.Keyboard]::FocusedElement
     $caution = @($Selected | Where-Object Risk -EQ 'Caution')
-    (Find-Control 'CleanupConfirmItems').ItemsSource = @($Selected | ForEach-Object {
-        [pscustomobject]@{
-            Label = "$($_.RiskLabel) · $($_.Category)"
-            LabelBrush = if ($_.Risk -eq 'Caution') { '#80602B' } else { '#327668' }
-            SizeText = $_.SizeText
-            Path = $_.Path
+    $safe = @($Selected | Where-Object Risk -EQ 'Safe')
+    (Find-Control 'CleanupConfirmItems').ItemsSource = @(
+        if ($safe.Count) {
+            [pscustomobject]@{
+                Label = "安全清理 · $($safe.Count) 项"
+                LabelBrush = '#327668'
+                SizeText = ConvertTo-SizeText ([long]($safe | Measure-Object Bytes -Sum).Sum)
+                Path = ($safe | ForEach-Object Category) -join '、'
+            }
         }
-    })
+        foreach ($item in $caution) {
+            [pscustomobject]@{
+                Label = "谨慎清理 · $($item.Category)"
+                LabelBrush = '#80602B'
+                SizeText = $item.SizeText
+                Path = $item.Path
+            }
+        }
+    )
     (Find-Control 'CleanupConfirmAmount').Text = ConvertTo-SizeText $Total
     (Find-Control 'CleanupConfirmCount').Text = "预计释放 · $($Selected.Count) 个项目"
     (Find-Control 'CleanupConfirmAccept').Content = "确认清理 $($Selected.Count) 项"
@@ -1614,6 +1696,7 @@ function Update-ApplicationActions {
     $uninstallButton.IsEnabled = $canUninstall -and $null -eq $script:PendingUninstall
     (Find-Control 'AppActionHint').Text = if ($null -ne $script:PendingUninstall) { '正在等待当前卸载流程结束。' }
         elseif ($null -ne $current -and -not $canUninstall) { 'Windows 未登记该软件的卸载命令。' }
+        elseif ($null -ne $current) { '卸载将调用软件或 Windows 的卸载程序，完成后可检查候选残留目录。' }
         else { '' }
 }
 
@@ -1794,8 +1877,14 @@ function Update-UsageActions {
     $item = $usageGrid.SelectedItem
     $idle = $null -eq $script:AnalysisJob
     $usageDrive.IsEnabled = $idle
-    (Find-Control 'UsageEnterButton').IsEnabled = $idle -and $null -ne $item -and $item.Available -and $item.IsDirectory
-    (Find-Control 'UsageExplorerButton').IsEnabled = $null -ne $item -and $item.Available
+    $available = $null -ne $item -and $item.Available
+    $folder = $available -and $item.IsDirectory
+    $enter = Find-Control 'UsageEnterButton'
+    $enter.IsEnabled = $idle -and $folder
+    $enter.Visibility = if ($folder) { 'Visible' } else { 'Collapsed' }
+    $explorer = Find-Control 'UsageExplorerButton'
+    $explorer.IsEnabled = $available
+    $explorer.Visibility = if ($available) { 'Visible' } else { 'Collapsed' }
     (Find-Control 'UsageScanButton').IsEnabled = $idle -and -not [string]::IsNullOrEmpty($script:AnalysisPath)
     $canGoUp = $idle -and -not [string]::IsNullOrEmpty($script:AnalysisPath) -and
         $script:AnalysisPath.TrimEnd('\') -ine ([string]$usageDrive.SelectedValue).TrimEnd('\')
@@ -2360,14 +2449,14 @@ function Refresh-DriveChoices {
     $system = $drives | Where-Object IsSystem | Select-Object -First 1
     if ($null -ne $system) {
         (Find-Control 'SystemTitle').Text = "系统盘 $($env:SystemDrive)"
-        (Find-Control 'SystemFree').Text = "可用 $($system.FreeText) · 总容量 $($system.TotalText)"
+        $systemMeta = Find-Control 'SystemFree'
+        $systemMeta.ToolTip = "可用 $($system.FreeText) · 总容量 $($system.TotalText)"
+        if (-not $script:LoadedSections.Contains('SystemTab')) { $systemMeta.Text = $systemMeta.ToolTip }
     }
     $otherDrives = @($drives | Where-Object { -not $_.IsSystem } | ForEach-Object {
         [pscustomobject]@{
             Root = $_.Name
-            Display = "$($_.Name.TrimEnd('\'))  $($_.Label)"
-            FreeLabel = "可用 $($_.FreeText) / $($_.TotalText)"
-            UsedPercent = if ($_.TotalBytes -gt 0) { 100.0 * $_.UsedBytes / $_.TotalBytes } else { 0 }
+            Display = if ($_.Label) { "$($_.Label) $($_.Name.TrimEnd('\'))" } else { "本地磁盘 $($_.Name.TrimEnd('\'))" }
         }
     })
     $script:UpdatingDriveChoices = $true
@@ -2459,6 +2548,11 @@ $usageFilter.Add_TextChanged({
 })
 $usageKind.Add_SelectionChanged({ Filter-UsageResults })
 $usageMode.Add_SelectionChanged({ Update-UsagePresentation })
+(Find-Control 'UsageFilterToggle').Add_Click({
+    $filters = Find-Control 'UsageSearchPanel'
+    $filters.Visibility = if ($filters.Visibility -eq 'Visible') { 'Collapsed' } else { 'Visible' }
+    if ($filters.Visibility -eq 'Visible') { $null = $usageFilter.Focus() }
+})
 (Find-Control 'HistoryRefreshButton').Add_Click({ Refresh-CleanupHistory })
 (Find-Control 'UsageScanButton').Add_Click({ Scan-DiskUsage $script:AnalysisPath })
 (Find-Control 'UsageUpButton').Add_Click({
@@ -2511,6 +2605,7 @@ $window.Add_PreviewKeyDown({
         }
         $eventArgs.Handled = $true
     } elseif ($eventArgs.Key -eq 'F' -and [Windows.Input.Keyboard]::Modifiers -eq 'Control') {
+        if ($page -eq 'UsageTab') { (Find-Control 'UsageSearchPanel').Visibility = 'Visible' }
         $field = switch ($page) { 'AppsTab' { $searchBox }; 'UsageTab' { $usageFilter }; 'HistoryTab' { $historyFilter } }
         if ($null -ne $field) { $null = $field.Focus(); $field.SelectAll(); $eventArgs.Handled = $true }
     }

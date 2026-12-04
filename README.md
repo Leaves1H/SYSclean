@@ -1,27 +1,46 @@
 <div align="center">
 
-<sub>WINDOWS DESKTOP UTILITY</sub>
+<sub>WINDOWS DESKTOP UTILITY · VERSION 1.0</sub>
 
 <h1>SYSClean</h1>
 
 <p><strong>先看清空间，再动手清理。</strong></p>
-<p>用一个窗口查看磁盘占用、预览清理内容、管理已安装软件。</p>
+<p>用一个窗口看清磁盘占用、预览清理内容，管理已安装的软件。</p>
 
 <p>
   <a href="https://github.com/Leaves1H/SYSclean/releases/latest"><strong>下载 Windows 版 ↓</strong></a>
   &nbsp;·&nbsp;
-  <a href="#功能">探索功能</a>
+  <a href="#界面一览">界面一览</a>
   &nbsp;·&nbsp;
-  <a href="#从源码构建">从源码构建</a>
+  <a href="https://github.com/Leaves1H/SYSclean/releases/tag/v1.0.0">v1.0.0 Release Notes</a>
 </p>
 
-<p><code>Windows 10 / 11</code> &nbsp; <code>PowerShell 5.1</code> &nbsp; <code>WPF</code></p>
+<p><code>Windows 10 / 11</code> &nbsp; <code>安装向导</code> &nbsp; <code>本机扫描</code></p>
 
 <img src="docs/images/storage-overview.png" width="960" alt="SYSClean 存储概览，展示各磁盘的可用空间、使用率和最近一次清理结果">
 
-<sub>实际界面 · 示例数据</sub>
+<sub>v1.0.0 存储概览 · 实际界面，示例数据</sub>
 
 </div>
+
+## 界面一览
+
+v1.0.0 按 Figma 设计稿重构了 Windows 桌面界面。左侧导航连接存储概览、系统盘清理、其他磁盘、软件管理、空间分析和清理记录。选中清理项目或软件后，可直接在右侧查看详情。
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/images/system-cleanup.png"><img src="docs/images/system-cleanup.png" alt="v1.0.0 系统盘清理，展示可释放容量、清理等级与所选项目详情"></a>
+<h3>系统盘清理</h3>
+<p>查看项目路径、风险和预计释放量，确认一次后开始清理。完成页会汇总释放量和跳过或失败的项目数。</p>
+</td>
+<td width="50%" valign="top">
+<a href="docs/images/space-analysis.png"><img src="docs/images/space-analysis.png" alt="v1.0.0 空间分析，展示可下钻的磁盘空间地图和所选目录详情"></a>
+<h3>空间分析</h3>
+<p>在空间地图、目录概览和大文件之间切换。分析期间可以继续浏览其他页面，进度和取消入口随时可用。</p>
+</td>
+</tr>
+</table>
 
 ## 功能
 
@@ -39,11 +58,11 @@
 <tr>
 <td width="50%" valign="top">
 <h3>卸载后检查残留</h3>
-<p>搜索传统桌面软件和 Windows 应用包，调用官方卸载器或 Windows 包管理器。确认卸载完成后，可以单独检查候选残留目录。</p>
+<p>按软件名称或发布者搜索，查看版本、容量和安装位置。卸载完成后列表自动刷新，可打开候选残留目录逐项确认。</p>
 </td>
 <td width="50%" valign="top">
 <h3>查回每次清理结果</h3>
-<p>本机保留清理记录。可按操作、路径或结果筛选最近 200 次操作，查看释放量与失败原因，估算值带有「约」标记。</p>
+<p>查看累计释放量、操作次数和最近一次清理。可按操作类型、处理结果或关键词筛选最多 200 条本机记录，选中记录即可查看处理明细和失败原因。</p>
 </td>
 </tr>
 </table>
@@ -62,7 +81,7 @@
 
 1. 从 [GitHub Releases](https://github.com/Leaves1H/SYSclean/releases/latest) 的 **Assets** 下载 `SYSClean-Setup.exe`。
 2. 在 Windows 10/11 双击安装包，按中文向导操作。默认位置是 `%LOCALAPPDATA%\Programs\SYSClean`，也可以在向导中选择目录。
-3. 安装会创建「SYSClean」桌面快捷方式和开始菜单入口。打开后，从「概览」选择磁盘，或进入清理页预览要处理的项目。
+3. 安装会创建「SYSClean」桌面快捷方式和开始菜单入口。打开后，从「存储概览」选择磁盘，或进入清理页预览要处理的项目。
 
 安装仅针对当前 Windows 用户。要处理需要管理员权限的系统目录时，可右键快捷方式选择「以管理员身份运行」。
 

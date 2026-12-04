@@ -114,6 +114,18 @@ try {
     }
 } finally { $buttonSource.Dispose() }
 
+$residualFixture = [pscustomobject]@{ Path = 'SYSClean-fixture'; Bytes = 1L; Selected = $false }
+$residualGrid = Find-Control 'ResidualGrid'
+Set-GridItems $residualGrid @($residualFixture)
+Update-ResidualSelection
+Assert-True (-not (Find-Control 'ResidualRemove').IsEnabled) '残留候选项默认不应勾选'
+$residualFixture.Selected = $true
+Update-ResidualSelection
+Assert-True ((Find-Control 'ResidualRemove').IsEnabled) '勾选候选目录后才应允许删除'
+Set-GridItems $residualGrid @()
+Update-ResidualSelection
+Assert-True (-not (Find-Control 'ResidualRemove').IsEnabled) '空列表应禁用删除按钮'
+
 # Render the real search control and check that its text has a usable viewport.
 $savedApps = $script:AllApps
 $script:AllApps = @(

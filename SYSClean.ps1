@@ -137,7 +137,7 @@ $xaml = @'
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
         <Border x:Name="TileSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                 BorderThickness="1" CornerRadius="8" ClipToBounds="True">
-          <ContentPresenter Margin="8,4" VerticalAlignment="Center"/>
+          <ContentPresenter Margin="13,10" VerticalAlignment="Top"/>
         </Border>
         <ControlTemplate.Triggers>
           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="TileSurface" Property="BorderBrush" Value="#6689CE"/></Trigger>
@@ -834,7 +834,7 @@ $xaml = @'
                     <TextBlock Text="{Binding SelectedItem.ShareText, ElementName=UsageGrid, StringFormat='占已统计空间 {0}'}" Style="{StaticResource Meta}" Margin="0,0,0,6"/>
                     <TextBlock Text="{Binding SelectedItem.ScanNote, ElementName=UsageGrid}" TextWrapping="Wrap" Style="{StaticResource Meta}" TextTrimming="None" Margin="0,0,0,10"/>
                     <StackPanel Margin="0,8,0,0">
-                      <Border Width="143" Height="36" Style="{StaticResource SearchShell}">
+              <Border Width="181" Height="36" HorizontalAlignment="Left" Style="{StaticResource SearchShell}">
                 <Grid>
                   <TextBox x:Name="UsageFilter" BorderThickness="0" Background="Transparent" Foreground="{StaticResource Ink}"
                            CaretBrush="{StaticResource Ink}" VerticalContentAlignment="Center" AutomationProperties.Name="筛选分析结果"/>
@@ -843,7 +843,7 @@ $xaml = @'
                   </Style></TextBlock.Style></TextBlock>
                 </Grid>
               </Border>
-              <ComboBox x:Name="UsageKind" Width="143" Height="32" SelectedIndex="0" Margin="0,6,0,0" AutomationProperties.Name="按项目类型筛选">
+              <ComboBox x:Name="UsageKind" Width="181" Height="32" HorizontalAlignment="Left" SelectedIndex="0" Margin="0,6,0,0" AutomationProperties.Name="按项目类型筛选">
                 <ComboBoxItem Content="全部类型"/>
                 <ComboBoxItem Content="文件夹"/>
                 <ComboBoxItem Content="文件"/>
@@ -855,7 +855,11 @@ $xaml = @'
             </Border>
           </Grid>
           <Border Grid.Row="4" x:Name="UsageProgressPanel" Style="{StaticResource GlassCard}" Padding="20,9" Margin="0,12,0,0" Visibility="Collapsed">
-            <TextBlock x:Name="UsageProgressPath" Style="{StaticResource Meta}"/>
+            <DockPanel>
+              <Button DockPanel.Dock="Right" x:Name="UsageCancelButton" Content="取消分析" Style="{StaticResource CompactButton}"/>
+              <ProgressBar DockPanel.Dock="Right" x:Name="UsageProgressMeter" Width="150" Height="5" Margin="12,0" Background="#DCE6F3" Foreground="#7187EE" BorderThickness="0"/>
+              <TextBlock x:Name="UsageProgressPath" VerticalAlignment="Center" Style="{StaticResource Meta}"/>
+            </DockPanel>
           </Border>
         </Grid>
       </TabItem>
@@ -1014,8 +1018,8 @@ $xaml = @'
                 </StackPanel>
                 <DataGrid x:Name="ResidualGrid" RowHeight="76" HeadersVisibility="None">
                   <DataGrid.Columns>
-                    <DataGridTemplateColumn Width="34"><DataGridTemplateColumn.CellTemplate><DataTemplate>
-                      <CheckBox VerticalAlignment="Center" AutomationProperties.Name="{Binding Path}" IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    <DataGridTemplateColumn Width="42"><DataGridTemplateColumn.CellTemplate><DataTemplate>
+                      <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.Name="{Binding Path}" IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                     </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
                     <DataGridTemplateColumn Width="*"><DataGridTemplateColumn.CellTemplate><DataTemplate>
                       <StackPanel VerticalAlignment="Center">
@@ -1622,7 +1626,7 @@ function Get-SelectedApplication {
 function Update-ResidualSelection {
     $grid = Find-Control 'ResidualGrid'
     $selected = @($grid.Items | Where-Object Selected)
-    $total = [long]($selected | Measure-Object Bytes -Sum).Sum
+    $total = if ($selected.Count) { [long]($selected | Measure-Object Bytes -Sum).Sum } else { 0L }
     (Find-Control 'ResidualSelection').Text = "已选 $($selected.Count) 个目录 · $(ConvertTo-SizeText $total)"
     (Find-Control 'ResidualRemove').IsEnabled = $selected.Count -gt 0
     (Find-Control 'ResidualOpen').IsEnabled = $null -ne $grid.SelectedItem
@@ -1740,7 +1744,7 @@ function Refresh-CleanupHistory {
     try {
         $previousId = if ($null -ne $historyGrid.SelectedItem) { $historyGrid.SelectedItem.Id }
         $script:HistoryRecords = @(Get-SCCleanupHistory)
-        $total = [long]($script:HistoryRecords | Measure-Object Bytes -Sum).Sum
+        $total = if ($script:HistoryRecords.Count) { [long]($script:HistoryRecords | Measure-Object Bytes -Sum).Sum } else { 0L }
         (Find-Control 'HistoryTotal').Text = ConvertTo-SizeText $total
         (Find-Control 'HistoryCountMetric').Text = [string]$script:HistoryRecords.Count
         (Find-Control 'HistoryLatest').Text = if ($script:HistoryRecords.Count) { $script:HistoryRecords[0].SizeText } else { '—' }
@@ -1817,8 +1821,8 @@ function Show-UsageMap {
             $script:SelectedUsageTile = $tile
             $tile.BorderBrush = $window.Resources['Accent']
         }
-        $tile.Width = [Math]::Max(0, $box.Width - 3)
-        $tile.Height = [Math]::Max(0, $box.Height - 3)
+        $tile.Width = [Math]::Max(0, $box.Width - 5)
+        $tile.Height = [Math]::Max(0, $box.Height - 5)
         $description = "$($item.Name) · $($item.SizeText)"
         if ($item.ShareText) { $description += " · $($item.ShareText)" }
         if ($item.Path) { $description += [Environment]::NewLine + $item.Path }
@@ -1826,13 +1830,13 @@ function Show-UsageMap {
         [Windows.Automation.AutomationProperties]::SetName($tile, $description)
         $tile.IsTabStop = $tile.Width -ge 24 -and $tile.Height -ge 18
         $label = [Windows.Controls.StackPanel]::new()
-        if ($tile.Width -ge 48 -and $tile.Height -ge 22) {
+        if ($tile.Width -ge 52 -and $tile.Height -ge 32) {
             $nameText = [Windows.Controls.TextBlock]::new()
             $nameText.Text = $item.Name
             $nameText.FontWeight = 'SemiBold'
             $nameText.TextTrimming = 'CharacterEllipsis'
             $null = $label.Children.Add($nameText)
-            if ($tile.Width -ge 86 -and $tile.Height -ge 46) {
+            if ($tile.Width -ge 86 -and $tile.Height -ge 49) {
                 $sizeText = [Windows.Controls.TextBlock]::new()
                 $sizeText.Text = $item.SizeText
                 $sizeText.FontSize = 12
@@ -1976,6 +1980,7 @@ function Update-AnalysisJob {
         $job.Engine.Dispose()
         $job.Cancellation.Dispose()
         (Find-Control 'UsageProgressPanel').Visibility = 'Collapsed'
+        (Find-Control 'UsageProgressMeter').IsIndeterminate = $false
         $cancelScanButton.Visibility = 'Collapsed'
         $activity.Text = if ($message.StartsWith('分析失败')) { '分析失败' } else { $message }
         $activity.ToolTip = $message
@@ -2026,7 +2031,11 @@ function Scan-DiskUsage([string]$Path, [switch]$UseCache) {
     $activity.ToolTip = $Path
     $activity.Visibility = 'Visible'
     $cancelScanButton.IsEnabled = $true
-    $cancelScanButton.Visibility = 'Visible'
+    $cancelScanButton.Visibility = if ($mainTabs.SelectedItem.Name -eq 'UsageTab') { 'Collapsed' } else { 'Visible' }
+    (Find-Control 'UsageCancelButton').IsEnabled = $true
+    (Find-Control 'UsageProgressPath').Text = "正在分析 $Path"
+    (Find-Control 'UsageProgressPanel').Visibility = 'Visible'
+    (Find-Control 'UsageProgressMeter').IsIndeterminate = [Windows.SystemParameters]::ClientAreaAnimation
     (Find-Control 'UsageSummary').Text = '正在统计文件大小，可继续使用其他页面。'
     Update-UsageActions
     $analysisTimer.Start()
@@ -2279,6 +2288,9 @@ $mainTabs.Add_SelectionChanged({
             'HistoryTab' { '选择一条记录查看处理明细' }
         }
         if ($message) { Set-Status $message }
+        if ($null -ne $script:AnalysisJob) {
+            $cancelScanButton.Visibility = if ($sender.SelectedItem.Name -eq 'UsageTab') { 'Collapsed' } else { 'Visible' }
+        }
         if ($sender.SelectedItem.Name -eq 'UsageTab' -and $null -eq $script:AnalysisJob) {
             (Find-Control 'AnalysisActivity').Visibility = 'Collapsed'
         }
@@ -2460,10 +2472,13 @@ function Cancel-DiskUsage {
     if ($null -ne $script:AnalysisJob) {
         $script:AnalysisJob.Cancellation.Cancel()
         $cancelScanButton.IsEnabled = $false
+        (Find-Control 'UsageCancelButton').IsEnabled = $false
+        (Find-Control 'UsageProgressPath').Text = '正在取消分析…'
         (Find-Control 'AnalysisActivity').Text = '正在取消分析…'
     }
 }
 $cancelScanButton.Add_Click({ Cancel-DiskUsage })
+(Find-Control 'UsageCancelButton').Add_Click({ Cancel-DiskUsage })
 $analysisTimer.Add_Tick({ Update-AnalysisJob })
 $window.Add_PreviewKeyDown({
     param($sender, $eventArgs)
@@ -2475,7 +2490,7 @@ $window.Add_PreviewKeyDown({
         return
     }
     if ((Find-Control 'FlowSurface').IsVisible) {
-        if ($eventArgs.Key -eq 'Escape') { Hide-FlowPage; $eventArgs.Handled = $true }
+        if ($eventArgs.Key -eq 'Escape' -and -not $script:UiWorkActive) { Hide-FlowPage; $eventArgs.Handled = $true }
         return
     }
     if ($eventArgs.Key -eq 'Escape' -and $null -ne $script:AnalysisJob -and $mainTabs.SelectedItem.Name -eq 'UsageTab') {

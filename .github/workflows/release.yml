@@ -111,27 +111,30 @@ jobs:
         run: |
           $hash = (Get-FileHash .\dist\SYSClean-Setup.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  SYSClean-Setup.exe" | Set-Content -LiteralPath .\dist\SHA256SUMS.txt -Encoding ascii
-          $range = if ($env:PREVIOUS_TAG) { "$($env:PREVIOUS_TAG)..$env:GITHUB_SHA" } else { $env:GITHUB_SHA }
-          $commits = @(git log --first-parent --format='%H' $range)
-          if ($LASTEXITCODE -ne 0) { throw 'Could not read the release changes.' }
-          $changes = @(foreach ($commit in $commits) {
-            $subject = git show -s --format='%s' $commit
-            if ($subject -match '^Merge pull request #(\d+)') {
-              $prNumber = $Matches[1]
-              $prTitle = git show -s --format='%b' $commit | Where-Object { $_.Trim() } | Select-Object -First 1
-              if ($prTitle) { $subject = "$prTitle (#$prNumber)" }
-            }
-            "- $subject"
-          })
           $curated = Join-Path .\.github\release "$env:TAG.md"
-          if (Test-Path -LiteralPath $curated) { $changes = @(Get-Content -LiteralPath $curated) }
+          if (Test-Path -LiteralPath $curated) {
+            $changes = @(Get-Content -LiteralPath $curated)
+          } else {
+            $range = if ($env:PREVIOUS_TAG) { "$($env:PREVIOUS_TAG)..$env:GITHUB_SHA" } else { $env:GITHUB_SHA }
+            $commits = @(git log --first-parent --format='%H' $range)
+            if ($LASTEXITCODE -ne 0) { throw 'Could not read the release changes.' }
+            $changes = @(foreach ($commit in $commits) {
+              $subject = git show -s --format='%s' $commit
+              if ($subject -match '^Merge pull request #(\d+)') {
+                $prNumber = $Matches[1]
+                $prTitle = git show -s --format='%b' $commit | Where-Object { $_.Trim() } | Select-Object -First 1
+                if ($prTitle) { $subject = "$prTitle (#$prNumber)" }
+              }
+              "- $subject"
+            })
+          }
           $notes = @(
             '## Download and installation',
             '',
             'Download **SYSClean-Setup.exe** under Assets and run the Windows setup wizard. The default installation folder is `%LOCALAPPDATA%\Programs\SYSClean`. You can choose a different folder in the wizard.',
             'Setup creates Desktop and Start menu shortcuts. To uninstall, open **Settings → Apps → Installed apps**. Cleanup history stays in your user data folder.',
             '',
-            '## What’s new',
+            '## Release highlights',
             ''
           ) + $changes + @('', "Source commit: $env:GITHUB_SHA", "Installer SHA-256: $hash")
           $notes | Set-Content -LiteralPath .\dist\release-notes.md -Encoding utf8

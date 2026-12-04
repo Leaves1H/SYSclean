@@ -53,6 +53,21 @@ Assert-True ($parseErrors.Count -eq 0) '主界面脚本必须通过 PowerShell �
 
 . (Join-Path $root 'SYSClean.ps1') -SmokeTest
 
+$overviewTab = Find-Control 'OverviewTab'
+$systemTab = Find-Control 'SystemTab'
+$mainTabs.SelectedItem = $systemTab
+foreach ($tab in $overviewTab, $systemTab) {
+    $null = $tab.ApplyTemplate()
+    $surface = $tab.Template.FindName('NavigationSurface', $tab)
+    Assert-True ($surface.BorderThickness -eq [Windows.Thickness]::new(0)) '侧栏卡片不应有常驻描边'
+    $expectedOpacity = if ($tab -eq $systemTab) { 1 } else { 0 }
+    Assert-True ($surface.Opacity -eq $expectedOpacity) '只有选中的侧栏项应显示悬浮卡片'
+    if ($tab -eq $systemTab) {
+        Assert-True ($surface.Effect -is [Windows.Media.Effects.DropShadowEffect] -and $surface.Effect.ShadowDepth -gt 0) '选中的侧栏项应有悬浮阴影'
+    }
+}
+$mainTabs.SelectedItem = $overviewTab
+
 # Give the templates a hidden WPF presentation source so visual state clocks render.
 $buttonSourceParams = [Windows.Interop.HwndSourceParameters]::new('SYSClean button smoke test')
 $buttonSourceParams.Width = 480
@@ -258,6 +273,13 @@ try {
     Assert-True ((Get-SCDiskUsage -Path $analysis.Items[0].Path).Items[0].Name -eq 'nested.bin') '应可逐层分析子目录'
     $layout = @(Get-SCUsageMapLayout -Items $analysis.Items -Width 300 -Height 100)
     Assert-True ($layout.Count -eq 2 -and [Math]::Abs($layout[0].Width * $layout[0].Height - 20000) -lt 0.1) '地图色块面积应按文件大小分配'
+    $designTiles = @(86,64,38,16,10 | ForEach-Object { [pscustomobject]@{ Name = [string]$_; Bytes = $_; Available = $true } })
+    $designLayout = @(Get-SCUsageMapLayout -Items $designTiles -Width 684 -Height 335)
+    Assert-True ($designLayout.Count -eq 5 -and $designLayout[0].Height -eq 335 -and $designLayout[1].Y -eq 0 -and
+        $designLayout[2].Y -gt 0 -and $designLayout[2].X -eq $designLayout[1].X) '地图应先呈现全高的主目录，再在右侧上下分区'
+    foreach ($tile in $designLayout) {
+        Assert-True ([Math]::Abs($tile.Width * $tile.Height - 684 * 335 * $tile.Item.Bytes / 214) -lt 0.1) '设计布局应保留精确的面积比例'
+    }
     $usageDrive.SelectedValue = [IO.Path]::GetPathRoot($fixture)
     $mainTabs.SelectedItem = Find-Control 'UsageTab'
     Scan-DiskUsage $fixture

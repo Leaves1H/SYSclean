@@ -140,11 +140,13 @@ function Get-SCCleanupTargets {
         $note = if ($blockedReason) { $blockedReason } else { $rule['Note'] }
         $bytes = 0L
         $count = 0
+        $samples = [Collections.Generic.List[string]]::new(3)
         if ($risk -ne 'Blocked') {
             $filter = if ($rule['Filter']) { $rule.Filter } else { '*' }
             Get-CleanupFiles -Path $rule.Path -Days $rule.Days -Filter $filter | ForEach-Object {
                 $bytes += $_.Length
                 $count++
+                if ($kind -ne 'RecycleBin' -and $samples.Count -lt 3) { $samples.Add($_.Name) }
             }
         }
         [pscustomobject]@{
@@ -159,6 +161,7 @@ function Get-SCCleanupTargets {
             Path      = $rule.Path
             Kind      = $kind
             FileCount = if ($risk -eq 'Blocked') { '—' } else { $count }
+            SampleNames = $samples.ToArray()
             Bytes     = $bytes
             SizeText  = if ($risk -eq 'Blocked') { '—' } else { ConvertTo-SizeText $bytes }
         }
@@ -624,14 +627,16 @@ function Get-SCDiskUsage {
 
 function Split-SCUsageMap {
     param([object[]]$Tiles, [int]$First, [int]$Last, [double]$Weight,
-        [double]$X, [double]$Y, [double]$Width, [double]$Height)
+        [double]$X, [double]$Y, [double]$Width, [double]$Height, [Nullable[bool]]$PreferHorizontal)
     if ($First -eq $Last) {
         [pscustomobject]@{ Item = $Tiles[$First]; Index = $First; X = $X; Y = $Y; Width = $Width; Height = $Height }
         return
     }
     $leftWeight = [double]$Tiles[$First].Bytes
+    # Let a dominant item take one whole edge before dividing the remaining area.
+    $featureLargest = $leftWeight / $Weight -ge .38
     $split = $First
-    while ($split -lt ($Last - 1)) {
+    while (-not $featureLargest -and $split -lt ($Last - 1)) {
         $nextWeight = $leftWeight + $Tiles[$split + 1].Bytes
         if ([Math]::Abs($Weight / 2 - $nextWeight) -gt [Math]::Abs($Weight / 2 - $leftWeight)) { break }
         $leftWeight = $nextWeight
@@ -639,14 +644,19 @@ function Split-SCUsageMap {
     }
     $fraction = $leftWeight / $Weight
     $rightWeight = $Weight - $leftWeight
-    if ($Width -ge $Height) {
+    $horizontal = $Width -lt $Height
+    if ($null -ne $PreferHorizontal -and $Width -ge .6 * $Height -and $Width -le 1.8 * $Height) {
+        $horizontal = [bool]$PreferHorizontal
+    }
+    $nextHorizontal = if ($featureLargest) { -not $horizontal } else { $null }
+    if (-not $horizontal) {
         $leftWidth = $Width * $fraction
         Split-SCUsageMap $Tiles $First $split $leftWeight $X $Y $leftWidth $Height
-        Split-SCUsageMap $Tiles ($split + 1) $Last $rightWeight ($X + $leftWidth) $Y ($Width - $leftWidth) $Height
+        Split-SCUsageMap $Tiles ($split + 1) $Last $rightWeight ($X + $leftWidth) $Y ($Width - $leftWidth) $Height $nextHorizontal
     } else {
         $topHeight = $Height * $fraction
         Split-SCUsageMap $Tiles $First $split $leftWeight $X $Y $Width $topHeight
-        Split-SCUsageMap $Tiles ($split + 1) $Last $rightWeight $X ($Y + $topHeight) $Width ($Height - $topHeight)
+        Split-SCUsageMap $Tiles ($split + 1) $Last $rightWeight $X ($Y + $topHeight) $Width ($Height - $topHeight) $nextHorizontal
     }
 }
 

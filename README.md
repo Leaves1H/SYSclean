@@ -19,7 +19,7 @@
 
 <img src="docs/images/storage-overview.png" width="960" alt="SYSClean 存储概览，展示各磁盘的可用空间、使用率和最近一次清理结果">
 
-<sub>v1.0.0 存储概览 · 实际界面，示例数据</sub>
+<sub>SYSClean 1.0 存储概览 · 实际界面，示例数据</sub>
 
 </div>
 
@@ -30,12 +30,12 @@ v1.0.0 按 Figma 设计稿重构了 Windows 桌面界面。左侧导航连接存
 <table>
 <tr>
 <td width="50%" valign="top">
-<a href="docs/images/system-cleanup.png"><img src="docs/images/system-cleanup.png" alt="v1.0.0 系统盘清理，展示可释放容量、清理等级与所选项目详情"></a>
+<a href="docs/images/system-cleanup.png"><img src="docs/images/system-cleanup.png" alt="系统盘清理界面，展示可释放容量、清理等级与所选项目详情"></a>
 <h3>系统盘清理</h3>
 <p>查看项目路径、风险和预计释放量，确认一次后开始清理。完成页会汇总释放量和跳过或失败的项目数。</p>
 </td>
 <td width="50%" valign="top">
-<a href="docs/images/space-analysis.png"><img src="docs/images/space-analysis.png" alt="v1.0.0 空间分析，展示可下钻的磁盘空间地图和所选目录详情"></a>
+<a href="docs/images/space-analysis.png"><img src="docs/images/space-analysis.png" alt="空间分析界面，展示可下钻的磁盘空间地图和所选目录详情"></a>
 <h3>空间分析</h3>
 <p>在空间地图、目录概览和大文件之间切换。分析期间可以继续浏览其他页面，进度和取消入口随时可用。</p>
 </td>

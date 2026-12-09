@@ -25,6 +25,9 @@ internal static class Launcher
                     engine.Runspace = runspace;
                     engine.AddScript(ReadResource("SYSClean.ps1"));
                     engine.AddParameter("EmbeddedCore", ReadResource("SYSClean.Core.psm1"));
+                    var version = (AssemblyInformationalVersionAttribute)Attribute.GetCustomAttribute(
+                        Assembly.GetExecutingAssembly(), typeof(AssemblyInformationalVersionAttribute));
+                    engine.AddParameter("AppVersion", version.InformationalVersion);
                     engine.AddParameter("SmokeTest", smokeTest);
                     engine.Invoke();
                     if (engine.HadErrors)

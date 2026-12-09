@@ -1,5 +1,8 @@
 [CmdletBinding()]
-param([ValidatePattern('^[\w.-]+\.exe$')][string]$OutputName = 'SYSClean.exe')
+param(
+    [ValidatePattern('^[\w.-]+\.exe$')][string]$OutputName = 'SYSClean.exe',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.0.0'
+)
 
 $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSEdition -ne 'Desktop') {
@@ -12,6 +15,12 @@ if (-not (Test-Path -LiteralPath $compiler -PathType Leaf)) {
 }
 $automation = [psobject].Assembly.Location
 $iconPath = Join-Path ([IO.Path]::GetTempPath()) ('SYSClean-' + [guid]::NewGuid() + '.ico')
+$versionPath = [IO.Path]::ChangeExtension($iconPath, '.cs')
+$parsedVersion = [version]$Version
+if ($parsedVersion.ToString() -cne $Version -or $parsedVersion.Major -gt 65535 -or
+    $parsedVersion.Minor -gt 65535 -or $parsedVersion.Build -gt 65535) {
+    throw 'Version must contain three canonical components between 0 and 65535.'
+}
 Add-Type -AssemblyName System.Drawing
 $bitmap = [Drawing.Bitmap]::new(64, 64)
 $graphics = [Drawing.Graphics]::FromImage($bitmap)
@@ -39,6 +48,11 @@ try {
     $file = [IO.File]::Create($iconPath)
     try { $icon.Save($file) } finally { $file.Dispose(); $icon.Dispose() }
 
+    [IO.File]::WriteAllText($versionPath, @"
+using System.Reflection;
+[assembly: AssemblyFileVersion("$Version.0")]
+[assembly: AssemblyInformationalVersion("$Version")]
+"@)
     $compilerArguments = @(
         '/nologo', '/target:winexe', '/optimize+'
         "/out:$PSScriptRoot\$OutputName"
@@ -48,6 +62,7 @@ try {
         "/resource:$PSScriptRoot\SYSClean.ps1,SYSClean.ps1"
         "/resource:$PSScriptRoot\src\SYSClean.Core.psm1,SYSClean.Core.psm1"
         "$PSScriptRoot\src\SYSClean.Launcher.cs"
+        $versionPath
     )
     & $compiler @compilerArguments
     if ($LASTEXITCODE -ne 0) { throw "Compilation failed (exit code $LASTEXITCODE)." }
@@ -57,4 +72,5 @@ try {
     $graphics.Dispose()
     $bitmap.Dispose()
     if ([IO.File]::Exists($iconPath)) { [IO.File]::Delete($iconPath) }
+    if ([IO.File]::Exists($versionPath)) { [IO.File]::Delete($versionPath) }
 }

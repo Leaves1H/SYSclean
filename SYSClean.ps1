@@ -1,5 +1,5 @@
 ﻿[CmdletBinding()]
-param([switch]$SmokeTest, [string]$EmbeddedCore)
+param([switch]$SmokeTest, [string]$EmbeddedCore, [version]$AppVersion = '0.0.0')
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -426,6 +426,11 @@ $xaml = @'
     <Border Background="#45FFFFFF">
       <DockPanel Margin="24,0,13,0">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+          <StackPanel Orientation="Horizontal" Margin="0,0,10,0">
+            <Button x:Name="VersionButton" Style="{StaticResource LinkButton}" FontSize="11" VerticalAlignment="Center"/>
+            <Button x:Name="UpdateNotice" Style="{StaticResource CompactButton}" FontSize="11" Foreground="#4569BA"
+                    Background="#E7EFFD" Visibility="Collapsed" VerticalAlignment="Center"/>
+          </StackPanel>
           <Border Background="#8CFFFFFF" CornerRadius="10" BorderBrush="#E6FFFFFF" BorderThickness="1" Padding="12,6" Margin="0,0,18,0">
             <StackPanel Orientation="Horizontal">
               <ContentControl Width="15" Height="15" ContentTemplate="{StaticResource ShieldIcon1}"/>
@@ -2646,6 +2651,92 @@ $tabLoadTimer.Add_Tick({
     else { Set-Status '该磁盘已不可用，请更新磁盘状态' }
 })
 
+$versionButton = Find-Control 'VersionButton'
+$updateNotice = Find-Control 'UpdateNotice'
+$versionButton.Content = if ($AppVersion -eq [version]'0.0.0') { 'v0.0.0 · 开发版' } else { "v$AppVersion" }
+$versionButton.ToolTip = '检查更新'
+[Windows.Automation.AutomationProperties]::SetName($versionButton, "$($versionButton.Content)，检查更新")
+
+function Get-NewerStableVersion([version]$Current, $Release) {
+    if ($Release.draft -or $Release.prerelease -or $Release.tag_name -cnotmatch '^v\d+\.\d+\.\d+$') { return }
+    $latest = $null
+    if ([version]::TryParse($Release.tag_name.Substring(1), [ref]$latest) -and $latest -gt $Current) { $latest }
+}
+
+function Update-VersionNotice([version]$Version) {
+    if ($null -eq $Version) {
+        $updateNotice.Visibility = 'Collapsed'
+        $updateNotice.Tag = $null
+    } else {
+        $updateNotice.Content = "新版本 v$Version  ↗"
+        $updateNotice.ToolTip = '在浏览器中打开发布页'
+        $updateNotice.Tag = "https://github.com/Leaves1H/SYSclean/releases/tag/v$Version"
+        $updateNotice.Visibility = 'Visible'
+    }
+}
+
+$script:UpdateClient = $null
+$script:UpdateRequest = $null
+$updateTimer = [Windows.Threading.DispatcherTimer]::new()
+$updateInterval = [TimeSpan]::FromHours(4)
+
+function Start-VersionCheck {
+    if ($null -ne $script:UpdateRequest) { return }
+    $updateTimer.Stop()
+    try {
+        if ($null -eq $script:UpdateClient) {
+            Add-Type -AssemblyName System.Net.Http
+            $script:UpdateClient = [Net.Http.HttpClient]::new()
+            $script:UpdateClient.Timeout = [TimeSpan]::FromSeconds(10)
+            $script:UpdateClient.MaxResponseContentBufferSize = 1MB
+            $script:UpdateClient.DefaultRequestHeaders.UserAgent.ParseAdd('SYSClean')
+        }
+        $script:UpdateRequest = $script:UpdateClient.GetStringAsync('https://api.github.com/repos/Leaves1H/SYSclean/releases/latest')
+        $versionButton.ToolTip = '正在检查更新…'
+        $updateTimer.Interval = [TimeSpan]::FromMilliseconds(250)
+        $updateTimer.Start()
+    } catch {
+        $versionButton.ToolTip = '暂时无法检查更新，点击重试'
+        if ($script:ManualVersionCheck) { Set-Status $versionButton.ToolTip; $script:ManualVersionCheck = $false }
+        $updateTimer.Interval = $updateInterval
+        $updateTimer.Start()
+    }
+}
+
+$script:ManualVersionCheck = $false
+$versionButton.Add_Click({
+    $script:ManualVersionCheck = $true
+    Start-VersionCheck
+})
+$updateNotice.Add_Click({
+    if ($updateNotice.Tag) {
+        try { Start-Process -FilePath ([string]$updateNotice.Tag) }
+        catch { Set-Status '无法打开更新页面' }
+    }
+})
+$updateTimer.Add_Tick({
+    $request = $script:UpdateRequest
+    if ($null -eq $request) { Start-VersionCheck; return }
+    if (-not $request.IsCompleted) { return }
+    $updateTimer.Stop()
+    $script:UpdateRequest = $null
+    try {
+        $release = $request.GetAwaiter().GetResult() | ConvertFrom-Json
+        $newVersion = Get-NewerStableVersion $AppVersion $release
+        Update-VersionNotice $newVersion
+        $versionButton.ToolTip = if ($null -ne $newVersion) { "发现新版本 v$newVersion" } else { '已是最新正式版' }
+    } catch {
+        $versionButton.ToolTip = '暂时无法检查更新，点击重试'
+    }
+    if ($script:ManualVersionCheck) { Set-Status $versionButton.ToolTip; $script:ManualVersionCheck = $false }
+    $updateTimer.Interval = $updateInterval
+    $updateTimer.Start()
+})
+$window.Add_Closed({
+    $updateTimer.Stop()
+    if ($null -ne $script:UpdateClient) { $script:UpdateClient.Dispose() }
+})
+
 if ($SmokeTest) {
     Scan-SystemDrive -Rethrow
     if ($null -ne $driveCombo.SelectedValue) { Scan-OtherDrive -Rethrow }
@@ -2655,6 +2746,7 @@ if ($SmokeTest) {
     $window.Add_ContentRendered({
         Refresh-OverviewHistory
         Set-Status '选择磁盘以分析空间，或查看系统盘清理项目'
+        if ($AppVersion -ne [version]'0.0.0') { Start-VersionCheck }
     })
     $window.ShowDialog() | Out-Null
 }

@@ -40,7 +40,7 @@ try {
     }
     $compiler = (Get-Item -LiteralPath $MakensisPath -ErrorAction Stop).FullName
 
-    & (Join-Path $PSScriptRoot 'Build-SYSClean.ps1') -OutputName $appName
+    & (Join-Path $PSScriptRoot 'Build-SYSClean.ps1') -OutputName $appName -Version $Version
     Add-Type -AssemblyName System.Drawing
     $icon = [Drawing.Icon]::ExtractAssociatedIcon($app)
     $iconPath = Join-Path $temp 'SYSClean.ico'

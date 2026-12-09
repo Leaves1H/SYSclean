@@ -22,6 +22,7 @@ foreach ($attempt in 1,2) {
 }
 $registration = Get-ItemProperty -LiteralPath $key
 if ($registration.InstallLocation -ne $target -or $registration.DisplayVersion -ne $Version) { throw 'Uninstall registration mismatch.' }
+if ([Diagnostics.FileVersionInfo]::GetVersionInfo($app).ProductVersion -ne $Version) { throw 'Installed executable version mismatch.' }
 $shell = New-Object -ComObject WScript.Shell
 foreach ($link in $desktop, $startMenu) {
     if (-not (Test-Path -LiteralPath $link -PathType Leaf) -or $shell.CreateShortcut($link).TargetPath -ne $app) {

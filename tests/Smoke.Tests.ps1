@@ -67,7 +67,21 @@ $tokens = $null; $parseErrors = $null
 )
 Assert-True ($parseErrors.Count -eq 0) '主界面脚本必须通过 PowerShell 语法解析'
 
-. (Join-Path $root 'SYSClean.ps1') -SmokeTest
+. (Join-Path $root 'SYSClean.ps1') -SmokeTest -AppVersion '1.0.2'
+
+Assert-True ($versionButton.Content -eq 'v1.0.2' -and $updateNotice.Visibility -eq 'Collapsed') '应显示当前版本，默认隐藏更新提醒'
+$release = [pscustomobject]@{ tag_name = 'v1.0.10'; draft = $false; prerelease = $false }
+$newVersion = Get-NewerStableVersion $AppVersion $release
+Assert-True ($newVersion -eq [version]'1.0.10') '应按数值比较版本号'
+Update-VersionNotice $newVersion
+Assert-True ($updateNotice.Visibility -eq 'Visible' -and $updateNotice.Tag -like '*/tag/v1.0.10') '新版本应在版本号旁提供发布页入口'
+$release.prerelease = $true
+Assert-True ($null -eq (Get-NewerStableVersion $AppVersion $release)) '预发行版不应触发提醒'
+$release.prerelease = $false
+$release.tag_name = 'v1.0.2'
+Assert-True ($null -eq (Get-NewerStableVersion $AppVersion $release)) '相同版本不应触发提醒'
+Update-VersionNotice $null
+Assert-True ($updateNotice.Visibility -eq 'Collapsed') '无更新时应隐藏提醒'
 
 $overviewTab = Find-Control 'OverviewTab'
 $systemTab = Find-Control 'SystemTab'

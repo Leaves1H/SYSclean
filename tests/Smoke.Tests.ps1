@@ -11,6 +11,22 @@ function Assert-True {
 
 Assert-True ((ConvertTo-SizeText 1KB) -match 'KB') '容量格式化应输出 KB'
 
+$longPathScan = & $core {
+    $scanRoot = [IO.Path]::GetPathRoot($env:windir)
+    $fixturePath = $scanRoot + ('nested\' * 5000)
+    function Get-ChildItem {
+        [CmdletBinding()]
+        param([string]$LiteralPath, [switch]$Force)
+        [pscustomobject]@{ Name = 'deep'; FullName = $fixturePath; Attributes = [IO.FileAttributes]::Directory; PSIsContainer = $true }
+        [pscustomobject]@{ Name = 'keep-scanning.tmp'; Attributes = [IO.FileAttributes]::Normal; PSIsContainer = $false }
+    }
+    $readErrors = [Collections.Generic.List[string]]::new()
+    $files = @(Get-CleanupFiles -Path $scanRoot -ReadErrors $readErrors)
+    [pscustomobject]@{ Skipped = $readErrors.Count; Files = $files }
+}
+Assert-True ($longPathScan.Skipped -eq 1 -and $longPathScan.Files.Count -eq 1 -and
+    $longPathScan.Files[0].Name -eq 'keep-scanning.tmp') '路径过长时应记录跳过，并返回其他可扫描文件'
+
 $drives = @(Get-SCDriveInfo)
 Assert-True ($drives.Count -gt 0) '至少应检测到一个固定磁盘'
 Assert-True (@($drives | Where-Object IsSystem).Count -eq 1) '应识别一个系统盘'

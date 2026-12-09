@@ -81,9 +81,9 @@ function Test-CleanupAdministrator {
 }
 
 function Test-CleanupDirectory {
-    param([string]$Path)
-    $directory = [IO.DirectoryInfo]::new($Path)
+    param([string]$Path, [Collections.Generic.List[string]]$ReadErrors)
     try {
+        $directory = [IO.DirectoryInfo]::new($Path)
         while ($null -ne $directory) {
             $attributes = [IO.File]::GetAttributes($directory.FullName)
             if (($attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or
@@ -92,25 +92,36 @@ function Test-CleanupDirectory {
             }
             $directory = $directory.Parent
         }
-    } catch { return $false }
+    } catch {
+        if ($null -ne $ReadErrors) { $ReadErrors.Add("$($Path)：$($_.Exception.Message)") }
+        return $false
+    }
     return $true
 }
 
 function Get-CleanupFiles {
-    param([string]$Path, [int]$Days, [string]$Filter = '*')
+    param([string]$Path, [int]$Days, [string]$Filter = '*', [Collections.Generic.List[string]]$ReadErrors)
     $cutoff = [DateTime]::Now.AddDays(-$Days)
     $directories = [Collections.Generic.Stack[string]]::new()
     $directories.Push($Path)
     while ($directories.Count -gt 0) {
         $directory = $directories.Pop()
-        if (-not (Test-CleanupDirectory $directory)) { continue }
-        Get-ChildItem -LiteralPath $directory -Force -ErrorAction SilentlyContinue | ForEach-Object {
-            if ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) { return }
-            if ($_.PSIsContainer) {
-                $directories.Push($_.FullName)
-            } elseif ($_.Name -like $Filter -and ($Days -eq 0 -or $_.LastWriteTime -lt $cutoff)) {
-                $_
+        if (-not (Test-CleanupDirectory $directory -ReadErrors $ReadErrors)) { continue }
+        $directoryErrors = @()
+        try {
+            Get-ChildItem -LiteralPath $directory -Force -ErrorAction SilentlyContinue -ErrorVariable +directoryErrors | ForEach-Object {
+                if ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) { return }
+                if ($_.PSIsContainer) {
+                    $directories.Push($_.FullName)
+                } elseif ($_.Name -like $Filter -and ($Days -eq 0 -or $_.LastWriteTime -lt $cutoff)) {
+                    $_
+                }
             }
+        } catch [IO.PathTooLongException] {
+            if ($directoryErrors.Count -eq 0) { $directoryErrors = @($_) }
+        }
+        if ($null -ne $ReadErrors) {
+            foreach ($failure in $directoryErrors) { $ReadErrors.Add("$($directory)：$($failure.Exception.Message)") }
         }
     }
 }
@@ -141,13 +152,17 @@ function Get-SCCleanupTargets {
         $bytes = 0L
         $count = 0
         $samples = [Collections.Generic.List[string]]::new(3)
+        $readErrors = [Collections.Generic.List[string]]::new()
         if ($risk -ne 'Blocked') {
             $filter = if ($rule['Filter']) { $rule.Filter } else { '*' }
-            Get-CleanupFiles -Path $rule.Path -Days $rule.Days -Filter $filter | ForEach-Object {
+            Get-CleanupFiles -Path $rule.Path -Days $rule.Days -Filter $filter -ReadErrors $readErrors | ForEach-Object {
                 $bytes += $_.Length
                 $count++
                 if ($kind -ne 'RecycleBin' -and $samples.Count -lt 3) { $samples.Add($_.Name) }
             }
+        }
+        if ($readErrors.Count) {
+            $note = ("$note 已跳过 $($readErrors.Count) 处无法读取的位置，容量仅统计可读取的文件。").Trim()
         }
         [pscustomobject]@{
             Selected  = $risk -eq 'Safe'
@@ -162,6 +177,8 @@ function Get-SCCleanupTargets {
             Kind      = $kind
             FileCount = if ($risk -eq 'Blocked') { '—' } else { $count }
             SampleNames = $samples.ToArray()
+            SkippedCount = $readErrors.Count
+            SkippedDetails = ($readErrors | Select-Object -First 3) -join [Environment]::NewLine
             Bytes     = $bytes
             SizeText  = if ($risk -eq 'Blocked') { '—' } else { ConvertTo-SizeText $bytes }
         }
@@ -203,7 +220,7 @@ function Clear-SCCleanupTarget {
         } catch { $errors.Add($_.Exception.Message) }
     } else {
         $filter = if ($rule['Filter']) { $rule.Filter } else { '*' }
-        Get-CleanupFiles -Path $rule.Path -Days $rule.Days -Filter $filter |
+        Get-CleanupFiles -Path $rule.Path -Days $rule.Days -Filter $filter -ReadErrors $errors |
             ForEach-Object {
                 try {
                     if (([IO.File]::GetAttributes($_.FullName) -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
@@ -236,7 +253,8 @@ function Get-SCCleanupPreview {
         }
     }
     $filter = if ($rule['Filter']) { $rule.Filter } else { '*' }
-    $sample = @(Get-CleanupFiles -Path $rule.Path -Days $rule.Days -Filter $filter |
+    $readErrors = [Collections.Generic.List[string]]::new()
+    $sample = @(Get-CleanupFiles -Path $rule.Path -Days $rule.Days -Filter $filter -ReadErrors $readErrors |
         Select-Object -First ($Limit + 1))
     $files = @($sample | Select-Object -First $Limit | ForEach-Object {
         [pscustomobject]@{ Name = $_.Name; Path = $_.FullName; SizeText = ConvertTo-SizeText $_.Length; Modified = $_.LastWriteTime.ToString('yyyy-MM-dd HH:mm') }
@@ -246,6 +264,7 @@ function Get-SCCleanupPreview {
     if ($sample.Count -gt $Limit) { $description += " 此处显示前 $Limit 个文件。" }
     elseif ($files.Count -eq 0) { $description += ' 当前没有可处理的文件。' }
     if ($rule['Note']) { $description += " $($rule.Note)。" }
+    if ($readErrors.Count) { $description += " 预览跳过了 $($readErrors.Count) 处无法读取的位置。" }
     [pscustomobject]@{ Description = $description; Items = $files }
 }
 

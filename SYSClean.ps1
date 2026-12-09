@@ -610,7 +610,7 @@ $xaml = @'
                   </ContentControl>
                   <TextBlock Text="匹配位置" Style="{StaticResource Meta}" Margin="0,14,0,5"/>
                   <TextBlock Text="{Binding SelectedItem.Path, ElementName=SystemGrid, TargetNullValue='选择项目后显示位置', FallbackValue='选择项目后显示位置'}" TextWrapping="Wrap" FontSize="12"/>
-                  <TextBlock Text="{Binding SelectedItem.Note, ElementName=SystemGrid, TargetNullValue='安全清理项会默认勾选，受保护项目不可勾选。', FallbackValue='安全清理项会默认勾选，受保护项目不可勾选。'}" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,12,0,12"/>
+                  <TextBlock Text="{Binding SelectedItem.Note, ElementName=SystemGrid, TargetNullValue='安全清理项会默认勾选，受保护项目不可勾选。', FallbackValue='安全清理项会默认勾选，受保护项目不可勾选。'}" ToolTip="{Binding SelectedItem.SkippedDetails, ElementName=SystemGrid}" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,12,0,12"/>
                   <TextBlock Text="{Binding SelectedItem.FileCount, ElementName=SystemGrid, StringFormat='匹配文件 · {0}', TargetNullValue='无文件样本'}" Style="{StaticResource Meta}" Margin="0,0,0,4"/>
                   <ItemsControl ItemsSource="{Binding SelectedItem.SampleNames, ElementName=SystemGrid}" ItemTemplate="{StaticResource PreviewSampleName}" Margin="0,0,0,6"/>
                   <Button x:Name="PreviewSystemButton" Content="查看文件样本  ↗" IsEnabled="False" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="-7,0,0,0"/>
@@ -684,7 +684,7 @@ $xaml = @'
                   </ContentControl>
                   <TextBlock Text="匹配位置" Style="{StaticResource Meta}" Margin="0,14,0,5"/>
                   <TextBlock Text="{Binding SelectedItem.Path, ElementName=OtherGrid, TargetNullValue='选择项目后显示位置', FallbackValue='选择项目后显示位置'}" TextWrapping="Wrap" FontSize="12"/>
-                  <TextBlock Text="{Binding SelectedItem.Note, ElementName=OtherGrid, TargetNullValue='安全清理项会默认勾选，受保护项目不可勾选。', FallbackValue='安全清理项会默认勾选，受保护项目不可勾选。'}" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,12,0,12"/>
+                  <TextBlock Text="{Binding SelectedItem.Note, ElementName=OtherGrid, TargetNullValue='安全清理项会默认勾选，受保护项目不可勾选。', FallbackValue='安全清理项会默认勾选，受保护项目不可勾选。'}" ToolTip="{Binding SelectedItem.SkippedDetails, ElementName=OtherGrid}" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,12,0,12"/>
                   <TextBlock Text="{Binding SelectedItem.FileCount, ElementName=OtherGrid, StringFormat='匹配文件 · {0}', TargetNullValue='无文件样本'}" Style="{StaticResource Meta}" Margin="0,0,0,4"/>
                   <ItemsControl ItemsSource="{Binding SelectedItem.SampleNames, ElementName=OtherGrid}" ItemTemplate="{StaticResource PreviewSampleName}" Margin="0,0,0,6"/>
                   <Button x:Name="PreviewOtherButton" Content="查看文件样本  ↗" IsEnabled="False" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="-7,0,0,0"/>
@@ -1431,10 +1431,8 @@ function Scan-SystemDrive([switch]$Rethrow) {
         (Find-Control 'SystemFree').Text = "已完成扫描 · $($systemGrid.Items.Count) 个项目 · 受保护项目不会被清理"
         Update-CleanupSummary $systemGrid
         $null = $script:LoadedSections.Add('SystemTab')
-        $total = ($script:SystemTargets | Measure-Object Bytes -Sum).Sum
-        if ($null -eq $total) { $total = 0 }
-        Set-Status "系统盘扫描完成：找到 $(ConvertTo-SizeText $total) 可检查内容"
-    } catch { if ($Rethrow) { throw }; [System.Windows.MessageBox]::Show($_.Exception.Message, '扫描失败', 'OK', 'Error') | Out-Null; Set-Status '扫描失败' }
+        Set-CleanupScanStatus '系统盘' $script:SystemTargets
+    } catch { if ($Rethrow) { throw }; Set-Status '扫描失败'; [System.Windows.MessageBox]::Show($_.Exception.Message, '扫描失败', 'OK', 'Error') | Out-Null }
 }
 
 function Scan-OtherDrive([switch]$Rethrow) {
@@ -1445,10 +1443,20 @@ function Scan-OtherDrive([switch]$Rethrow) {
         Set-GridItems $otherGrid $script:OtherTargets
         if ($otherGrid.Items.Count) { $otherGrid.SelectedIndex = 0 }
         Update-CleanupSummary $otherGrid
-        $total = ($script:OtherTargets | Measure-Object Bytes -Sum).Sum
-        if ($null -eq $total) { $total = 0 }
-        Set-Status "磁盘扫描完成：找到 $(ConvertTo-SizeText $total) 可检查内容"
-    } catch { if ($Rethrow) { throw }; [System.Windows.MessageBox]::Show($_.Exception.Message, '扫描失败', 'OK', 'Error') | Out-Null; Set-Status '扫描失败' }
+        Set-CleanupScanStatus '磁盘' $script:OtherTargets
+    } catch { if ($Rethrow) { throw }; Set-Status '扫描失败'; [System.Windows.MessageBox]::Show($_.Exception.Message, '扫描失败', 'OK', 'Error') | Out-Null }
+}
+
+function Set-CleanupScanStatus([string]$Drive, [object[]]$Targets) {
+    $total = 0L
+    $skipped = 0
+    foreach ($target in $Targets) {
+        $total += $target.Bytes
+        $skipped += $target.SkippedCount
+    }
+    $status = "$($Drive)扫描完成 · 可检查 $(ConvertTo-SizeText $total)"
+    if ($skipped) { $status += " · 已跳过 $skipped 处无法读取的位置" }
+    Set-Status $status
 }
 
 function Show-CleanupConfirmation([object[]]$Selected, [long]$Total) {
